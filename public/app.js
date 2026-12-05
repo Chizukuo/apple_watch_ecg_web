@@ -101,7 +101,7 @@ async function parseJsonSafe(res) {
 }
 
 // Init Endpoint URL & Event Bindings (zero inline handlers for strict script-src 'self' CSP)
-window.addEventListener("DOMContentLoaded", () => {
+function initApp() {
   const el = document.getElementById("shortcut-api-url");
   if (el) {
     const origin = window.location.origin.startsWith("http")
@@ -158,7 +158,13 @@ window.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("button, label, input, a")) return;
     fileInput?.click();
   });
-});
+}
+
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}
 
 // File Drop Handlers & Window Drag Prevention
 window.addEventListener("dragover", (e) => e.preventDefault());
