@@ -880,6 +880,14 @@
       margin: 0 auto;
     }
     #svg-output svg { display: block; }
+    @keyframes ecgSectionPulse {
+      0%   { stroke: #b42318; stroke-width: 2.6; }
+      60%  { stroke: #b42318; stroke-width: 2.2; }
+      100% { stroke: #d6d1c7; stroke-width: 0.9; }
+    }
+    .section-focus-pulse {
+      animation: ecgSectionPulse 1.25s ease-out;
+    }
 
     /* Findings Card */
     .findings-card {
@@ -1541,6 +1549,6 @@
   </footer>
 
   <div id="print-output"></div>
-  <script src="/app.js?v=20261205" defer></script>
+  <script src="/app.js?v=20261205b" defer></script>
 </body>
 </html>

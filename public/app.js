@@ -624,17 +624,51 @@ function scrollToSection(type) {
   if (target) {
     const vpRect = viewport.getBoundingClientRect();
     const tRect = target.getBoundingClientRect();
-    viewport.scrollTo({
-      top: Math.max(0, viewport.scrollTop + (tRect.top - vpRect.top) - 12),
-      left: Math.max(0, viewport.scrollLeft + (tRect.left - vpRect.left) - 12),
+
+    // 1. Scroll container horizontally (and vertically if inner scroll is active)
+    const maxScrollLeft = Math.max(
+      0,
+      viewport.scrollWidth - viewport.clientWidth,
+    );
+    if (maxScrollLeft > 2) {
+      const desiredLeft =
+        viewport.scrollLeft +
+        (tRect.left - vpRect.left) -
+        Math.max(12, (vpRect.width - tRect.width) / 2);
+      viewport.scrollTo({
+        left: Math.max(0, Math.min(maxScrollLeft, desiredLeft)),
+        top:
+          viewport.scrollHeight > viewport.clientHeight + 2
+            ? Math.max(0, viewport.scrollTop + (tRect.top - vpRect.top) - 12)
+            : viewport.scrollTop,
+        behavior: "smooth",
+      });
+    }
+
+    // 2. Scroll the main page vertically so the target card sits comfortably in view
+    const headerOffset = 68;
+    const desiredPageY =
+      window.scrollY +
+      tRect.top -
+      Math.max(headerOffset, (window.innerHeight - tRect.height) / 2);
+    window.scrollTo({
+      top: Math.max(0, desiredPageY),
       behavior: "smooth",
     });
+
+    // 3. Visual focus pulse on the target SVG card (helps on wide screens where both cards are visible)
+    const cardFrame = target.querySelector("rect");
+    if (cardFrame) {
+      cardFrame.classList.remove("section-focus-pulse");
+      void cardFrame.getBoundingClientRect();
+      cardFrame.classList.add("section-focus-pulse");
+      setTimeout(() => cardFrame.classList.remove("section-focus-pulse"), 1300);
+    }
     return;
   }
   const scale = currentScale || 1.0;
   viewport.scrollTo({
-    top: Math.round(480 * scale),
-    left: type === "poincare" ? Math.round(768 * scale) : 0,
+    left: type === "poincare" ? Math.round(620 * scale) : 0,
     behavior: "smooth",
   });
 }

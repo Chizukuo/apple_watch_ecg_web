@@ -30,9 +30,11 @@ export function renderDashboardSvg(
   calibrated = false,
 ): string {
   const rep = res.report;
+  const tEnd = rec.t.length > 0 ? rec.t[rec.t.length - 1] : 0;
+  // Ignore sub-250 ms edge overshoot past a 10 s strip boundary (common in iOS Health vector PDFs)
   const durRows =
-    rec.t.length > 0 && rec.t[rec.t.length - 1] > 0
-      ? Math.max(1, Math.ceil(rec.t[rec.t.length - 1] / STRIP_SECONDS))
+    tEnd > 0
+      ? Math.max(1, Math.ceil(Math.max(0.01, tEnd - 0.25) / STRIP_SECONDS))
       : 1;
   let maxRowIdx = 0;
   for (let i = 0; i < rec.rows.length; i++) {

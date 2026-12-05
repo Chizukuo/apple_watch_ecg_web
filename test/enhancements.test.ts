@@ -281,4 +281,43 @@ describe("Clinical morphology guards & SVG rendering fixes", () => {
     expect(svg).toContain('data-section="template"');
     expect(svg).toContain('data-section="poincare"');
   });
+
+  it("does not add an empty 30-40s fourth strip when a 30s PDF overshoots by a few milliseconds", () => {
+    const { t, v } = synthNormalSignal(72, 30.08, DEFAULT_FS);
+    const rec: Recording = {
+      watch: parsePdfText("").watch,
+      identity: { name: null, dob: null },
+      rows: [
+        {
+          index: 0,
+          t: t.slice(0, 5120),
+          v: v.slice(0, 5120),
+          clip: new Uint8Array(5120),
+        },
+        {
+          index: 1,
+          t: t.slice(5120, 10240),
+          v: v.slice(5120, 10240),
+          clip: new Uint8Array(5120),
+        },
+        {
+          index: 2,
+          t: t.slice(10240),
+          v: v.slice(10240),
+          clip: new Uint8Array(t.length - 10240),
+        },
+      ],
+      source: "vector",
+      fs: DEFAULT_FS,
+      record_id: "ECG_30S_OVERSHOOT",
+      t,
+      v,
+      clip: new Uint8Array(v.length),
+      notes: [],
+    };
+    const res = analyze(rec);
+    const svg = renderDashboardSvg(rec, res, false, false);
+    expect(svg).toContain("I · 20–30 s");
+    expect(svg).not.toContain("30–40 s");
+  });
 });
