@@ -33,7 +33,7 @@ export function qrsBounds(
   }
 
   const thr = 0.1 * dmax;
-  const envSize = Math.max(3, Math.floor(0.018 * fs));
+  const envSize = toOdd(0.018 * fs);
   const env = maximumFilter1d(d, envSize);
 
   // Find steep region
@@ -117,12 +117,12 @@ export function qrsBounds(
   // Extend onset side (Q)
   for (let rep = 0; rep < 2; rep++) {
     const a = Math.max(1, on - look, lo);
-    const b = on - 1;
+    const b = on;
     if (b <= a) break;
 
     let k = a;
     let maxD = d[a];
-    for (let i = a + 1; i <= b; i++) {
+    for (let i = a + 1; i < b; i++) {
       if (d[i] > maxD) {
         maxD = d[i];
         k = i;
@@ -172,9 +172,13 @@ export function tangentTend(
   }
 
   const slopeAtK = d[minK];
-  if (slopeAtK === 0) return null;
+  // Require descending slope toward baseline and tangent point on the T-wave side
+  if (sign * slopeAtK >= -1e-6 || sign * (sm[minK] - base) <= 0) return null;
 
-  return minK + (base - sm[minK]) / (slopeAtK / fs);
+  const te = minK + (base - sm[minK]) / (slopeAtK / fs);
+  const maxTend = Math.min(sm.length - 1, tpk + Math.floor(0.35 * fs));
+  if (!Number.isFinite(te) || !(te > tpk && te <= maxTend)) return null;
+  return te;
 }
 
 export interface BeatMorphologyOutput {
@@ -234,28 +238,112 @@ export function beatMorphology(
     return tmpl;
   }
 
-  function alignBeat(i: number, tmpl: Float64Array): [number, number | null] {
-    let bestCorr = -2.0;
-    let bestIdx = i;
-    const tq = tmpl.subarray(A - qa, A + qb);
+  const qLen = qa + qb;
+  const qMid = (qLen - 1) / 2;
+  let qSumX2 = 0;
+  for (let idx = 0; idx < qLen; idx++) {
+    const dx = idx - qMid;
+    qSumX2 += dx * dx;
+  }
 
-    for (let s = -lag; s <= lag; s++) {
-      const j = i + s;
-      if (j - qa < 0 || j + qb > vSmooth.length) continue;
-      const c = corr(vSmooth.subarray(j - qa, j + qb), tq);
-      if (c > bestCorr) {
-        bestCorr = c;
-        bestIdx = j;
+  function prepTemplateQrs(tmpl: Float64Array): {
+    unit: Float64Array;
+    valid: boolean;
+  } {
+    const tq = tmpl.subarray(A - qa, A + qb);
+    let sumY = 0;
+    let sumXY = 0;
+    for (let idx = 0; idx < qLen; idx++) {
+      const y = tq[idx];
+      sumY += y;
+      sumXY += (idx - qMid) * y;
+    }
+    const meanY = sumY / qLen;
+    const slopeY = qSumX2 > 0 ? sumXY / qSumX2 : 0;
+    const unit = new Float64Array(qLen);
+    let normSq = 0;
+    for (let idx = 0; idx < qLen; idx++) {
+      const val = tq[idx] - (meanY + slopeY * (idx - qMid));
+      unit[idx] = val;
+      normSq += val * val;
+    }
+    const norm = Math.sqrt(normSq);
+    if (!Number.isFinite(norm) || norm <= 1e-12) {
+      return { unit, valid: false };
+    }
+    for (let idx = 0; idx < qLen; idx++) unit[idx] /= norm;
+    return { unit, valid: true };
+  }
+
+  function fastDetrendedCorr(start: number, tqUnit: Float64Array): number {
+    // Because tqUnit is orthogonal to constants and linear ramps,
+    // dot(detrend(a), tqUnit) === dot(a, tqUnit).
+    let sumA = 0;
+    let sumXA = 0;
+    let sumA2 = 0;
+    let dot = 0;
+    for (let idx = 0; idx < qLen; idx++) {
+      const a = vSmooth[start + idx];
+      sumA += a;
+      sumXA += (idx - qMid) * a;
+      sumA2 += a * a;
+      dot += a * tqUnit[idx];
+    }
+    const normSq = sumA2 - (sumA * sumA) / qLen - (sumXA * sumXA) / qSumX2;
+    if (!Number.isFinite(normSq) || normSq <= 1e-24) return 0.0;
+    const c = dot / Math.sqrt(normSq);
+    return Number.isFinite(c) ? c : 0.0;
+  }
+
+  function alignAll(tmpl: Float64Array): {
+    pos: number[];
+    cq: (number | null)[];
+  } {
+    const { unit: tqUnit, valid } = prepTemplateQrs(tmpl);
+    const posOut: number[] = [];
+    const cqOut: (number | null)[] = [];
+    const nV = vSmooth.length;
+
+    for (let bi = 0; bi < beats.length; bi++) {
+      const i = beats[bi];
+      const sLo = Math.max(-lag, qa - i);
+      const sHi = Math.min(lag, nV - qb - i);
+      if (sLo > sHi) {
+        posOut.push(i);
+        cqOut.push(null);
+        continue;
+      }
+      if (!valid) {
+        posOut.push(i);
+        cqOut.push(i - qa >= 0 && i + qb <= nV ? 0.0 : null);
+        continue;
+      }
+
+      let bestCorr = -2.0;
+      let bestIdx = i;
+      let zeroCorr: number | null = null;
+      for (let s = sLo; s <= sHi; s++) {
+        const j = i + s;
+        const c = fastDetrendedCorr(j - qa, tqUnit);
+        if (s === 0) zeroCorr = c;
+        if (c > bestCorr) {
+          bestCorr = c;
+          bestIdx = j;
+        }
+      }
+
+      if (bestCorr >= ODD_QRS_CORR) {
+        posOut.push(bestIdx);
+        cqOut.push(bestCorr);
+      } else if (zeroCorr !== null) {
+        posOut.push(i);
+        cqOut.push(zeroCorr);
+      } else {
+        posOut.push(i);
+        cqOut.push(null);
       }
     }
-
-    if (bestCorr >= ODD_QRS_CORR) {
-      return [bestIdx, bestCorr];
-    }
-    if (i - qa >= 0 && i + qb <= vSmooth.length) {
-      return [i, corr(vSmooth.subarray(i - qa, i + qb), tq)];
-    }
-    return [i, null];
+    return { pos: posOut, cq: cqOut };
   }
 
   const baseIdx = beats.filter((_, idx) => !removedFlags[idx]);
@@ -265,9 +353,7 @@ export function beatMorphology(
     throw new AnalysisError("完整的心搏少于 3 个，无法建立主导形态");
   }
 
-  let aligned = beats.map((b) => alignBeat(b, tmpl!));
-  let pos = aligned.map((a) => a[0]);
-  let cq = aligned.map((a) => a[1]);
+  let { pos, cq } = alignAll(tmpl);
 
   // Second pass template refinement
   const good = pos.filter(
@@ -276,9 +362,7 @@ export function beatMorphology(
   const tmpl2 = buildTemplate(good);
   if (tmpl2) {
     tmpl = tmpl2;
-    aligned = beats.map((b) => alignBeat(b, tmpl!));
-    pos = aligned.map((a) => a[0]);
-    cq = aligned.map((a) => a[1]);
+    ({ pos, cq } = alignAll(tmpl));
   }
 
   const cqt: (number | null)[] = [];
@@ -307,7 +391,7 @@ export function beatMorphology(
       a1 >= Math.floor(0.1 * fs) &&
       b1 >= Math.floor(0.18 * fs)
     ) {
-      const segSm = savgolFilter(new Float64Array(segRaw), win, 3);
+      const segSm = savgolFilter(segRaw, win, 3);
       const [on, J] = qrsBounds(segSm, a1, fs, false);
       widths.push(((J - on) / fs) * 1000);
     } else {
@@ -342,7 +426,10 @@ export function measureTemplate(
   const len = W[0].length;
 
   const b0 = Math.max(0, pre - Math.floor(Math.min(0.3, 0.45 * rrMean) * fs));
-  const b1 = Math.max(0, pre - Math.floor(Math.min(0.21, 0.32 * rrMean) * fs));
+  const b1 = Math.min(
+    len,
+    Math.max(b0 + 1, pre - Math.floor(Math.min(0.21, 0.32 * rrMean) * fs)),
+  );
 
   // 1. Subtract per-beat TP baseline
   const W_norm = normalizeTpBaseline(W, b0, b1);
@@ -362,16 +449,22 @@ export function measureTemplate(
   const [on, J] = qrsBounds(sm, pre, fs, true);
   const q0 = Math.max(0, on - Math.floor(0.04 * fs));
   const q1 = Math.max(0, on - Math.floor(0.015 * fs));
-  let basePqSum = 0;
-  for (let c = q0; c < q1; c++) basePqSum += sm[c];
-  const base = basePqSum / Math.max(1, q1 - q0);
+  let base = base_tp;
+  if (q1 > q0) {
+    let basePqSum = 0;
+    for (let c = q0; c < q1; c++) basePqSum += sm[c];
+    base = basePqSum / (q1 - q0);
+  }
 
-  // 4. R & S peak detection and amplitudes
+  // 4. R & S peak detection and amplitudes (relative to per-beat PQ baseline, with pure QS handling)
   const { R, S, r_amp, s_amp } = measureQrsAmplitudes(
     sm,
     W_norm,
     on,
     J,
+    q0,
+    q1,
+    fs,
     nBeats,
   );
 
@@ -387,6 +480,8 @@ export function measureTemplate(
     nBeats,
     W_norm,
     on,
+    b0,
+    b1,
     q0,
     q1,
     win,
@@ -493,6 +588,9 @@ function measureQrsAmplitudes(
   W_norm: Float64Array[],
   on: number,
   J: number,
+  q0: number,
+  q1: number,
+  fs: number,
   nBeats: number,
 ): { R: number; S: number; r_amp: number; s_amp: number } {
   let R = on;
@@ -504,29 +602,53 @@ function measureQrsAmplitudes(
     }
   }
 
-  let S = R;
-  let minS = sm[R];
+  let minBeforeR = sm[on];
+  for (let i = on + 1; i <= R; i++) {
+    if (sm[i] < minBeforeR) minBeforeR = sm[i];
+  }
+  let minAfterR = sm[R];
+  let sAfterIdx = R;
   for (let i = R + 1; i <= J; i++) {
-    if (sm[i] < minS) {
-      minS = sm[i];
-      S = i;
+    if (sm[i] < minAfterR) {
+      minAfterR = sm[i];
+      sAfterIdx = i;
+    }
+  }
+
+  const pureQs =
+    J - R < Math.max(2, Math.floor(0.01 * fs)) && minBeforeR < minAfterR;
+  let S = sAfterIdx;
+  if (pureQs) {
+    let minFull = sm[on];
+    S = on;
+    for (let i = on + 1; i <= J; i++) {
+      if (sm[i] < minFull) {
+        minFull = sm[i];
+        S = i;
+      }
     }
   }
 
   const rAmps = new Float64Array(nBeats);
   const sAmps = new Float64Array(nBeats);
+  const sStart = pureQs ? on : R;
   for (let r = 0; r < nBeats; r++) {
+    let pqB = 0;
+    if (q1 > q0) {
+      for (let c = q0; c < q1; c++) pqB += W_norm[r][c];
+      pqB /= q1 - q0;
+    }
     let rMax = W_norm[r][on];
     for (let c = on + 1; c <= J; c++) {
       if (W_norm[r][c] > rMax) rMax = W_norm[r][c];
     }
-    rAmps[r] = rMax;
+    rAmps[r] = rMax - pqB;
 
-    let sMin = W_norm[r][R];
-    for (let c = R + 1; c <= J; c++) {
+    let sMin = W_norm[r][sStart];
+    for (let c = sStart + 1; c <= J; c++) {
       if (W_norm[r][c] < sMin) sMin = W_norm[r][c];
     }
-    sAmps[r] = sMin;
+    sAmps[r] = sMin - pqB;
   }
 
   return {
@@ -548,6 +670,8 @@ function measureTWave(
   nBeats: number,
   W_norm: Float64Array[],
   on: number,
+  b0: number,
+  b1: number,
   q0: number,
   q1: number,
   win: number,
@@ -590,14 +714,20 @@ function measureTWave(
       const d2 = new Float64Array(grad2.length);
       for (let i = 0; i < grad2.length; i++) d2[i] = grad2[i] * fs;
 
-      let b2Sum = 0;
-      for (let c = q0; c < q1; c++) b2Sum += s2[c];
-      const b2 = b2Sum / Math.max(1, q1 - q0);
+      let b2 = 0;
+      if (q1 > q0) {
+        for (let c = q0; c < q1; c++) b2 += s2[c];
+        b2 /= q1 - q0;
+      } else {
+        for (let c = b0; c < b1; c++) b2 += s2[c];
+        b2 /= Math.max(1, b1 - b0);
+      }
 
+      // Follow template T polarity for consistent per-beat QT measurement
       let tp2 = ta;
-      let dev2 = Math.abs(s2[ta] - b2);
+      let dev2 = t_sign * (s2[ta] - b2);
       for (let i = ta + 1; i < tb; i++) {
-        const vDev = Math.abs(s2[i] - b2);
+        const vDev = t_sign * (s2[i] - b2);
         if (vDev > dev2) {
           dev2 = vDev;
           tp2 = i;
@@ -632,7 +762,7 @@ function measurePWave(
   pr: number | null;
 } {
   const pa = Math.max(0, on - Math.floor(Math.min(0.25, 0.35 * rrMean) * fs));
-  const pb = on - Math.floor(0.06 * fs);
+  const pb = Math.max(0, on - Math.floor(0.06 * fs));
 
   let P: number | null = null;
   let p_amp = 0.0;
@@ -694,7 +824,8 @@ function measurePWave(
       let po = P;
       const poMin = Math.max(0, pa - Math.floor(0.05 * fs));
       const pThresh = 0.15 * Math.abs(p_amp);
-      while (po > poMin && Math.abs(sm[po] - base_tp) > pThresh) {
+      const pSgn = p_amp >= 0 ? 1.0 : -1.0;
+      while (po > poMin && pSgn * (sm[po] - base_tp) > pThresh) {
         po--;
       }
       pr = ((on - po) / fs) * 1000;

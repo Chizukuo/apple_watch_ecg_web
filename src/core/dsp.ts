@@ -12,21 +12,25 @@ export function mean(arr: ArrayLike<number>): number {
 }
 
 export function median(arr: ArrayLike<number>): number {
-  if (arr.length === 0) return 0;
-  const sorted = Array.from(arr).sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) {
-    return sorted[mid];
-  }
+  const n = arr.length;
+  if (n === 0) return 0;
+  const sorted = new Float64Array(n);
+  for (let i = 0; i < n; i++) sorted[i] = arr[i];
+  sorted.sort();
+  const mid = n >> 1;
+  if ((n & 1) === 1) return sorted[mid];
   return (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 export function percentile(arr: ArrayLike<number>, p: number): number {
-  if (arr.length === 0) return 0;
-  const sorted = Array.from(arr).sort((a, b) => a - b);
+  const n = arr.length;
+  if (n === 0) return 0;
+  const sorted = new Float64Array(n);
+  for (let i = 0; i < n; i++) sorted[i] = arr[i];
+  sorted.sort();
   if (p <= 0) return sorted[0];
-  if (p >= 100) return sorted[sorted.length - 1];
-  const idx = (p / 100) * (sorted.length - 1);
+  if (p >= 100) return sorted[n - 1];
+  const idx = (p / 100) * (n - 1);
   const lo = Math.floor(idx);
   const hi = Math.ceil(idx);
   const frac = idx - lo;
@@ -89,6 +93,7 @@ export function interp(
       out[i] = fp[m - 1];
       continue;
     }
+    if (xi < xp[j]) j = 0;
     while (j < m - 1 && xp[j + 1] < xi) {
       j++;
     }
@@ -96,7 +101,7 @@ export function interp(
     const x1 = xp[j + 1];
     const f0 = fp[j];
     const f1 = fp[j + 1];
-    out[i] = f0 + ((xi - x0) / (x1 - x0)) * (f1 - f0);
+    out[i] = x1 === x0 ? f0 : f0 + ((xi - x0) / (x1 - x0)) * (f1 - f0);
   }
   return out;
 }
@@ -155,17 +160,19 @@ export function corr(a: Float64Array, b: Float64Array): number {
   const db = detrend(b);
   const sa = std(da);
   const sb = std(db);
-  if (sa === 0 || sb === 0) return 0.0;
+  if (!Number.isFinite(sa) || !Number.isFinite(sb) || sa === 0 || sb === 0)
+    return 0.0;
   let sumProd = 0;
   for (let i = 0; i < da.length; i++) {
     sumProd += da[i] * db[i];
   }
-  return sumProd / da.length / (sa * sb);
+  const c = sumProd / da.length / (sa * sb);
+  return Number.isFinite(c) ? c : 0.0;
 }
 
 /**
  * 1D median filter with 'nearest' boundary mode matching scipy.ndimage.median_filter(v, size, mode="nearest")
- * Sorted sliding window: O(N W) worst case because insertion/deletion shifts array elements.
+ * Uses a Float64Array sliding window with single native copyWithin (memmove) per sample.
  */
 export function medianFilter(v: Float64Array, size: number): Float64Array {
   const n = v.length;
@@ -177,40 +184,62 @@ export function medianFilter(v: Float64Array, size: number): Float64Array {
   }
 
   const half = Math.floor(size / 2);
-  // Initial window
-  const win: number[] = [];
+  const winLen = 2 * half + 1;
+  const win = new Float64Array(winLen);
   for (let j = -half; j <= half; j++) {
     const clamped = j < 0 ? 0 : j >= n ? n - 1 : j;
-    win.push(v[clamped]);
+    const val = v[clamped];
+    win[j + half] = Number.isFinite(val) ? val : 0;
   }
-  win.sort((a, b) => a - b);
+  win.sort();
   out[0] = win[half];
 
-  function binarySearch(arr: number[], val: number): number {
-    let low = 0;
-    let high = arr.length - 1;
-    while (low <= high) {
-      const mid = (low + high) >> 1;
-      if (arr[mid] === val) return mid;
-      if (arr[mid] < val) low = mid + 1;
-      else high = mid - 1;
-    }
-    return low;
-  }
-
   for (let i = 1; i < n; i++) {
-    // Remove old sample falling out of the window
     const oldJ = i - 1 - half;
-    const oldVal = v[oldJ < 0 ? 0 : oldJ >= n ? n - 1 : oldJ];
-    const removeIdx = binarySearch(win, oldVal);
-    win.splice(removeIdx, 1);
-
-    // Add new sample entering the window
+    const rawOld = v[oldJ < 0 ? 0 : oldJ >= n ? n - 1 : oldJ];
+    const oldVal = Number.isFinite(rawOld) ? rawOld : 0;
     const newJ = i + half;
-    const newVal = v[newJ < 0 ? 0 : newJ >= n ? n - 1 : newJ];
-    const insertIdx = binarySearch(win, newVal);
-    win.splice(insertIdx, 0, newVal);
+    const rawNew = v[newJ < 0 ? 0 : newJ >= n ? n - 1 : newJ];
+    const newVal = Number.isFinite(rawNew) ? rawNew : 0;
 
+    if (newVal !== oldVal) {
+      // Lower-bound binary search for oldVal
+      let lo = 0;
+      let hi = winLen - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (win[mid] < oldVal) lo = mid + 1;
+        else hi = mid;
+      }
+      const removeIdx = lo;
+
+      if (newVal > oldVal) {
+        let ilo = removeIdx + 1;
+        let ihi = winLen;
+        while (ilo < ihi) {
+          const mid = (ilo + ihi) >> 1;
+          if (win[mid] < newVal) ilo = mid + 1;
+          else ihi = mid;
+        }
+        const target = ilo - 1;
+        if (target > removeIdx) {
+          win.copyWithin(removeIdx, removeIdx + 1, ilo);
+        }
+        win[target] = newVal;
+      } else {
+        let ilo = 0;
+        let ihi = removeIdx;
+        while (ilo < ihi) {
+          const mid = (ilo + ihi) >> 1;
+          if (win[mid] < newVal) ilo = mid + 1;
+          else ihi = mid;
+        }
+        if (ilo < removeIdx) {
+          win.copyWithin(ilo + 1, ilo, removeIdx);
+        }
+        win[ilo] = newVal;
+      }
+    }
     out[i] = win[half];
   }
 
@@ -274,6 +303,83 @@ export function uniformFilter1d(arr: Float64Array, size: number): Float64Array {
   return out;
 }
 
+interface SavgolKernel {
+  weights: Float64Array;
+  startProj: Float64Array[];
+  endProj: Float64Array[];
+}
+
+const savgolCache = new Map<string, SavgolKernel>();
+
+function getSavgolKernel(windowSize: number, polyOrder: number): SavgolKernel {
+  const key = `${windowSize}:${polyOrder}`;
+  const cached = savgolCache.get(key);
+  if (cached) return cached;
+
+  const half = Math.floor(windowSize / 2);
+  const pCount = polyOrder + 1;
+  // Centered coordinates x in [-half .. half] keep normal equations well-conditioned even for large windows.
+  const ATA: number[][] = Array.from({ length: pCount }, () =>
+    new Array(pCount).fill(0),
+  );
+  for (let j = 0; j < windowSize; j++) {
+    const x = j - half;
+    let xr = 1;
+    for (let r = 0; r < pCount; r++) {
+      let xc = xr;
+      for (let c = 0; c < pCount; c++) {
+        ATA[r][c] += xc;
+        xc *= x;
+      }
+      xr *= x;
+    }
+  }
+  const invATA = invertMatrix(ATA);
+
+  // Projection matrix P[k][j] = sum_r invATA[k][r] * (j - half)^r
+  const P: Float64Array[] = Array.from(
+    { length: pCount },
+    () => new Float64Array(windowSize),
+  );
+  for (let j = 0; j < windowSize; j++) {
+    const x = j - half;
+    const xp = new Float64Array(pCount);
+    xp[0] = 1;
+    for (let r = 1; r < pCount; r++) xp[r] = xp[r - 1] * x;
+    for (let k = 0; k < pCount; k++) {
+      let sum = 0;
+      for (let r = 0; r < pCount; r++) sum += invATA[k][r] * xp[r];
+      P[k][j] = sum;
+    }
+  }
+
+  const weights = P[0];
+  const startProj: Float64Array[] = [];
+  const endProj: Float64Array[] = [];
+  for (let i = 0; i < half; i++) {
+    const xStart = i - half;
+    const xEnd = windowSize - half + i - half;
+    const rowS = new Float64Array(windowSize);
+    const rowE = new Float64Array(windowSize);
+    let ps = 1;
+    let pe = 1;
+    for (let k = 0; k < pCount; k++) {
+      for (let j = 0; j < windowSize; j++) {
+        rowS[j] += ps * P[k][j];
+        rowE[j] += pe * P[k][j];
+      }
+      ps *= xStart;
+      pe *= xEnd;
+    }
+    startProj.push(rowS);
+    endProj.push(rowE);
+  }
+
+  const kernel: SavgolKernel = { weights, startProj, endProj };
+  if (savgolCache.size < 32) savgolCache.set(key, kernel);
+  return kernel;
+}
+
 /**
  * Savitzky-Golay filter matching scipy.signal.savgol_filter(arr, windowSize, 3, mode="interp")
  */
@@ -291,58 +397,35 @@ export function savgolFilter(
   }
 
   const half = Math.floor(windowSize / 2);
-  const m = half;
-
-  // Build Vandermonde matrix A for [-m .. m] with polynomial powers [0 .. polyOrder]
-  // Normal equations: (A^T A) C = A^T
-  const deg = polyOrder;
-  const pCount = deg + 1;
-  const ATA: number[][] = Array.from({ length: pCount }, () =>
-    new Array(pCount).fill(0),
+  const { weights, startProj, endProj } = getSavgolKernel(
+    windowSize,
+    polyOrder,
   );
-  for (let x = -m; x <= m; x++) {
-    for (let r = 0; r < pCount; r++) {
-      for (let c = 0; c < pCount; c++) {
-        ATA[r][c] += Math.pow(x, r + c);
-      }
-    }
-  }
 
-  // Invert ATA (small matrix, order 4 for cubic)
-  const invATA = invertMatrix(ATA);
-
-  // Center convolution weights (0th derivative: evaluating at x=0 selects row 0 of polynomial coefficients)
-  // c_0 = sum_j (invATA[0][k] * x_j^k) * y_j
-  const weights = new Float64Array(windowSize);
-  for (let j = 0; j < windowSize; j++) {
-    const x = j - m;
-    let w = 0;
-    for (let k = 0; k < pCount; k++) {
-      w += invATA[0][k] * Math.pow(x, k);
-    }
-    weights[j] = w;
-  }
-
-  // Convolve for interior points [half .. n - 1 - half]
+  // Convolve interior points [half .. n - 1 - half]
   for (let i = half; i < n - half; i++) {
     let acc = 0;
+    const base = i - half;
     for (let j = 0; j < windowSize; j++) {
-      acc += weights[j] * arr[i - half + j];
+      acc += weights[j] * arr[base + j];
     }
     out[i] = acc;
   }
 
-  // Boundaries: mode="interp" in scipy
-  // Fit polynomial of degree polyOrder to first windowSize points
-  const pStart = fitPolynomial(Array.from(arr.subarray(0, windowSize)), deg);
+  // Boundaries: mode="interp" via precomputed centered polynomial projection rows
   for (let i = 0; i < half; i++) {
-    out[i] = evaluatePolynomial(pStart, i);
+    const row = startProj[i];
+    let acc = 0;
+    for (let j = 0; j < windowSize; j++) acc += row[j] * arr[j];
+    out[i] = acc;
   }
 
-  // Fit polynomial to last windowSize points
-  const pEnd = fitPolynomial(Array.from(arr.subarray(n - windowSize, n)), deg);
-  for (let i = n - half; i < n; i++) {
-    out[i] = evaluatePolynomial(pEnd, i - (n - windowSize));
+  const tailOff = n - windowSize;
+  for (let i = 0; i < half; i++) {
+    const row = endProj[i];
+    let acc = 0;
+    for (let j = 0; j < windowSize; j++) acc += row[j] * arr[tailOff + j];
+    out[n - half + i] = acc;
   }
 
   return out;
@@ -386,42 +469,6 @@ function invertMatrix(M: number[][]): number[][] {
     }
   }
   return I;
-}
-
-function fitPolynomial(y: number[], deg: number): number[] {
-  const n = y.length;
-  const pCount = deg + 1;
-  const ATA: number[][] = Array.from({ length: pCount }, () =>
-    new Array(pCount).fill(0),
-  );
-  const ATy: number[] = new Array(pCount).fill(0);
-
-  for (let i = 0; i < n; i++) {
-    for (let r = 0; r < pCount; r++) {
-      const xr = Math.pow(i, r);
-      ATy[r] += xr * y[i];
-      for (let c = 0; c < pCount; c++) {
-        ATA[r][c] += Math.pow(i, r + c);
-      }
-    }
-  }
-
-  const inv = invertMatrix(ATA);
-  const coeffs = new Array(pCount).fill(0);
-  for (let r = 0; r < pCount; r++) {
-    for (let c = 0; c < pCount; c++) {
-      coeffs[r] += inv[r][c] * ATy[c];
-    }
-  }
-  return coeffs;
-}
-
-function evaluatePolynomial(coeffs: number[], x: number): number {
-  let val = 0;
-  for (let i = 0; i < coeffs.length; i++) {
-    val += coeffs[i] * Math.pow(x, i);
-  }
-  return val;
 }
 
 /**

@@ -1,6 +1,6 @@
 # apple_watch_ecg_web
 
-将 Apple Watch 心电图 PDF 或截图还原为连续波形，提供逐拍标注、HRV、平均心搏测量、形态提醒及可导出的报告。部署在 Cloudflare Pages Functions；浏览器页面和 iOS 快捷指令调用同一个 API。
+将 Apple Watch 心电图 PDF、Apple Health 原始 ECG CSV 或截图还原为连续波形，提供逐拍标注、HRV、平均心搏测量、形态提醒及可导出的报告。部署在 Cloudflare Pages Functions；浏览器页面和 iOS 快捷指令调用同一个 API。
 
 **仅供个人记录与对比，不是医疗诊断或医疗器械。** 单导联与约 30 秒记录的限制同样适用于网页版；没有提醒不代表已排除疾病，未测出或不可靠的项目会单独说明。
 
@@ -20,7 +20,7 @@ CI 用 Python 现场生成合成 PDF，对照样本数量、逐拍表、节律�
 
 生产入口：[ecg.chizunet.cc](https://ecg.chizunet.cc)。本 README 描述当前源码；生产是否已更新应以部署状态为准。
 
-1. 上传 PDF、PNG 或 JPEG，或点击“载入合成示例”。内置示例是合成数据。
+1. 上传 PDF、Apple Health 原始 ECG CSV、PNG 或 JPEG，或点击“载入合成示例”。内置示例是合成数据。
 2. 选择性别阈值与记录位置；需要时填写排除时段，例如 `0-2,28-30`。非手腕记录跳过 ST/T 提醒。
 3. 默认报告隐藏姓名、生日和源文件名；仅在主动勾选身份选项时保留。文件选择栏仍会显示你选择的本机文件名。
 4. 支持缩放、SVG/PNG、JSON 和连续信号 CSV。JSON 下载保留完整报告及评估状态，不携带大段 SVG。
@@ -40,7 +40,7 @@ QTc 单元使用后端实际选择的公式：心率 >100 使用 Fridericia，�
 
 ## API
 
-`POST /api/analyze`，以 `multipart/form-data` 的 `file` 字段上传，或直接发送 PDF/PNG/JPEG 二进制。响应和错误均使用 `Cache-Control: no-store`；支持 CORS。`GET /api/health` 仅检查服务是否就绪，不证明算法通过验证。
+`POST /api/analyze`，以 `multipart/form-data` 的 `file` 字段上传，或直接发送 PDF/CSV/PNG/JPEG 二进制。响应和错误均使用 `Cache-Control: no-store`、`X-Frame-Options: DENY` 与 `Referrer-Policy: no-referrer`，`image/svg+xml` 额外返回严格 CSP；支持 CORS。`GET /api/health` 仅检查服务是否就绪，不证明算法通过验证。
 
 | 参数 | 值及默认行为 |
 |---|---|

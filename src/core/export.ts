@@ -1,11 +1,19 @@
 /** Copyright (C) 2026 Chizukuo. SPDX-License-Identifier: GPL-3.0-or-later */
 import { ALERT_NAMES, AnalysisOutput, Recording, Report } from "./types";
+function extractHour(recordedAt: string | null): number | null {
+  if (!recordedAt) return null;
+  const m = recordedAt.match(/\b(\d{1,2}):\d{2}/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : null;
+}
+
 export function summaryRow(rep: Report, sourceFile?: string) {
   const w = rep.watch,
     rh = rep.rhythm,
     mo = rep.morphology,
     hv = rep.hrv;
-  const hour = w.recorded_at ? Number(w.recorded_at.slice(11, 13)) : null;
+  const hour = extractHour(w.recorded_at);
   return {
     记录: rep.record_id,
     记录时间: w.recorded_at,
@@ -36,7 +44,7 @@ export function summaryRow(rep: Report, sourceFile?: string) {
     NN数: hv.n_nn,
     截断: rep.quality.clipped,
     形态提醒: rep.morphology_alerts.alerts
-      .map((a) => ALERT_NAMES[a.code])
+      .map((a) => ALERT_NAMES[a.code] ?? a.code)
       .join("、"),
     提示数: rep.flags.length,
     ...(sourceFile ? { 源文件: sourceFile } : {}),

@@ -2,11 +2,15 @@
 let selectedFile = null;
 let selectedFiles = [];
 let batchReports = [];
+let activeBatchIndex = -1;
 let activeRequest = null;
 let analyzedRequest = null;
 let currentJsonData = null;
 let currentSvgData = null;
 let currentScale = 1.0;
+let toastTimer = null;
+
+const ALLOWED_EXTENSIONS = [".pdf", ".csv", ".png", ".jpg", ".jpeg"];
 
 // Theme Manager
 function initTheme() {
@@ -28,17 +32,75 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const iconSun = document.getElementById("theme-icon-sun");
   const iconMoon = document.getElementById("theme-icon-moon");
-  if (theme === "dark") {
-    iconSun.style.display = "block";
-    iconMoon.style.display = "none";
-  } else {
-    iconSun.style.display = "none";
-    iconMoon.style.display = "block";
+  const themeBtn = document.getElementById("theme-btn");
+  if (themeBtn) {
+    themeBtn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+  }
+  if (iconSun && iconMoon) {
+    if (theme === "dark") {
+      iconSun.style.display = "block";
+      iconMoon.style.display = "none";
+    } else {
+      iconSun.style.display = "none";
+      iconMoon.style.display = "block";
+    }
   }
 }
 initTheme();
 
-// Init Endpoint URL
+function showError(msg) {
+  const banner = document.getElementById("error-banner");
+  if (!banner) return;
+  banner.textContent = msg;
+  banner.hidden = false;
+}
+
+function clearError() {
+  const banner = document.getElementById("error-banner");
+  if (!banner) return;
+  banner.textContent = "";
+  banner.hidden = true;
+}
+
+/**
+ * Safely parse and mount SVG via DOMParser, stripping any disallowed scripting nodes/attributes.
+ */
+function mountSafeSvg(container, svgText) {
+  container.replaceChildren();
+  if (!svgText) return;
+  const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root || root.tagName.toLowerCase() !== "svg") return;
+  root
+    .querySelectorAll("script, foreignObject, iframe, object, embed")
+    .forEach((n) => n.remove());
+  const all = [root, ...root.querySelectorAll("*")];
+  for (const el of all) {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (
+        name.startsWith("on") ||
+        ((name === "href" || name === "xlink:href") &&
+          val.startsWith("javascript:"))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+  container.appendChild(document.importNode(root, true));
+}
+
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: text.slice(0, 180) || `HTTP ${res.status}` };
+  }
+}
+
+// Init Endpoint URL & Event Bindings (zero inline handlers for strict script-src 'self' CSP)
 window.addEventListener("DOMContentLoaded", () => {
   const el = document.getElementById("shortcut-api-url");
   if (el) {
@@ -47,6 +109,55 @@ window.addEventListener("DOMContentLoaded", () => {
       : "https://ecg.chizunet.cc";
     el.innerText = origin + "/api/analyze?format=svg";
   }
+
+  document.getElementById("theme-btn")?.addEventListener("click", toggleTheme);
+  document
+    .getElementById("btn-submit")
+    ?.addEventListener("click", submitAnalysis);
+  document
+    .getElementById("btn-demo")
+    ?.addEventListener("click", loadDemoSample);
+  document
+    .getElementById("btn-download-summary")
+    ?.addEventListener("click", downloadSummary);
+  document
+    .getElementById("btn-zoom-in")
+    ?.addEventListener("click", () => zoomCanvas(1.2));
+  document
+    .getElementById("btn-zoom-out")
+    ?.addEventListener("click", () => zoomCanvas(0.8));
+  document
+    .getElementById("btn-zoom-reset")
+    ?.addEventListener("click", resetCanvasZoom);
+  document
+    .getElementById("btn-scroll-template")
+    ?.addEventListener("click", () => scrollToSection("template"));
+  document
+    .getElementById("btn-scroll-poincare")
+    ?.addEventListener("click", () => scrollToSection("poincare"));
+  document.getElementById("btn-dl-svg")?.addEventListener("click", downloadSvg);
+  document.getElementById("btn-dl-png")?.addEventListener("click", exportPng);
+  document.getElementById("btn-dl-csv")?.addEventListener("click", downloadCsv);
+  document
+    .getElementById("btn-dl-json")
+    ?.addEventListener("click", downloadJson);
+  document
+    .getElementById("btn-print")
+    ?.addEventListener("click", printDashboard);
+  document.getElementById("copy-btn")?.addEventListener("click", copyApiUrl);
+
+  const fileInput = document.getElementById("file-input");
+  fileInput?.addEventListener("change", () => {
+    handleFileSelect(fileInput.files);
+    fileInput.value = "";
+  });
+
+  // Clicking empty dropzone surface opens file picker without nesting interactive ARIA roles
+  const dz = document.getElementById("dropzone");
+  dz?.addEventListener("click", (e) => {
+    if (e.target.closest("button, label, input, a")) return;
+    fileInput?.click();
+  });
 });
 
 // File Drop Handlers & Window Drag Prevention
@@ -67,28 +178,42 @@ dropzone.addEventListener("drop", (e) => {
   if (e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files);
 });
 
+function hasAllowedExt(name) {
+  const lo = String(name || "").toLowerCase();
+  return ALLOWED_EXTENSIONS.some((ext) => lo.endsWith(ext));
+}
+
 function handleFileSelect(input) {
   const files = input instanceof File ? [input] : Array.from(input || []);
   if (!files.length) return;
+  clearError();
   if (files.length > 20) {
-    alert("一次最多分析 20 份记录");
+    showError("单次最多选择 20 份文件，请分批上传。");
+    return;
+  }
+  const unsupported = files.find((f) => !hasAllowedExt(f.name));
+  if (unsupported) {
+    showError(
+      "暂不支持该格式，请上传 PDF、Apple Health 原始 CSV、PNG 或 JPEG 文件。",
+    );
     return;
   }
   if (files.some((file) => file.size > 15 * 1024 * 1024)) {
-    alert("每份文件不得超过 15 MB");
+    showError("单个文件不能超过 15 MB，请确认文件大小后重试。");
     return;
   }
   activeRequest?.abort();
   selectedFiles = files;
   selectedFile = files[0];
   batchReports = [];
+  activeBatchIndex = -1;
   currentJsonData = null;
   currentSvgData = null;
   analyzedRequest = null;
   document.getElementById("result-view").style.display = "none";
   document.getElementById("batch-results").hidden = true;
   document.getElementById("file-label").innerHTML =
-    `已选择: <b>${escapeHtml(selectedFile.name)}</b>${files.length > 1 ? ` 等 ${files.length} 份记录` : ""}`;
+    `已选择：<b>${escapeHtml(selectedFile.name)}</b>${files.length > 1 ? ` 等 ${files.length} 份文件` : ""}`;
   document.getElementById("btn-submit").disabled = false;
 }
 
@@ -130,6 +255,7 @@ if (canvasViewport) {
 
 async function loadDemoSample(e) {
   if (e && e.stopPropagation) e.stopPropagation();
+  clearError();
   try {
     showToast("正在载入合成示例...");
     const res = await fetch("/sample_ecg.pdf");
@@ -141,19 +267,21 @@ async function loadDemoSample(e) {
     handleFileSelect(file);
     await submitAnalysis();
   } catch (err) {
-    alert("载入示例失败: " + err.message);
+    showError("载入示例失败: " + err.message);
   }
 }
 
 async function submitAnalysis(e) {
   if (e && e.stopPropagation) e.stopPropagation();
   if (!selectedFile) return;
+  clearError();
 
   activeRequest?.abort();
   const controller = new AbortController();
   activeRequest = controller;
   const files = [...selectedFiles];
   batchReports = [];
+  activeBatchIndex = -1;
   const params = new URLSearchParams({
     format: "json",
     sex: document.getElementById("sex").value,
@@ -166,6 +294,7 @@ async function submitAnalysis(e) {
   });
   const btnSubmit = document.getElementById("btn-submit");
   const loading = document.getElementById("loading-indicator");
+  const loadingText = document.getElementById("loading-text");
   const resultView = document.getElementById("result-view");
 
   btnSubmit.disabled = true;
@@ -174,10 +303,19 @@ async function submitAnalysis(e) {
 
   try {
     if (files.length > 1 && params.get("exclude"))
-      throw new Error("批量分析不接受手动排除时段，请单独分析该文件");
+      throw new Error(
+        "批量分析不支持「排除干扰时段」，请清空该项后重试，或单份上传分析。",
+      );
     const usedIds = new Map();
-    for (const file of files) {
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
       if (controller.signal.aborted) return;
+      if (loadingText) {
+        loadingText.textContent =
+          files.length > 1
+            ? `正在分析第 ${idx + 1} / ${files.length} 份记录...`
+            : "正在还原心电波形并测量心率、QTc 与节律指标...";
+      }
       const formData = new FormData();
       formData.append("file", file);
       let res = await fetch("/api/analyze?" + params, {
@@ -185,13 +323,17 @@ async function submitAnalysis(e) {
         body: formData,
         signal: controller.signal,
       });
-      let data = await res.json();
+      let data = await parseJsonSafe(res);
       if (activeRequest !== controller || controller.signal.aborted) return;
       if (!res.ok) {
-        if (files.length === 1) throw new Error(data.error || "服务器分析异常");
+        if (files.length === 1)
+          throw new Error(
+            data.error ||
+              "未能完成解析，请确认上传的是完整的 Apple Watch 30 秒心电图文件",
+          );
         batchReports.push({
           error: data.error || "无法分析",
-          index: batchReports.length + 1,
+          index: idx + 1,
         });
         continue;
       }
@@ -205,10 +347,13 @@ async function submitAnalysis(e) {
           body: formData,
           signal: controller.signal,
         });
-        data = await res.json();
+        data = await parseJsonSafe(res);
         if (activeRequest !== controller || controller.signal.aborted) return;
         if (!res.ok) {
-          batchReports.push({ error: data.error || "无法分析" });
+          batchReports.push({
+            error: data.error || "无法分析",
+            index: idx + 1,
+          });
           continue;
         }
       }
@@ -219,9 +364,10 @@ async function submitAnalysis(e) {
     }
     const first = batchReports.findIndex((entry) => entry.report);
     if (first >= 0) showBatchRecord(first);
+    else if (files.length > 1) showError("批量分析中的全部文件均未能成功解析");
     if (files.length > 1) renderBatchList();
   } catch (err) {
-    if (err.name !== "AbortError") alert("分析失败: " + err.message);
+    if (err.name !== "AbortError") showError("分析失败: " + err.message);
   } finally {
     if (activeRequest === controller) {
       loading.style.display = "none";
@@ -234,26 +380,37 @@ async function submitAnalysis(e) {
 function showBatchRecord(index) {
   const entry = batchReports[index];
   if (!entry?.report) return;
+  activeBatchIndex = index;
   analyzedRequest = entry.request;
   currentJsonData = entry.report;
   currentSvgData = entry.report.svg;
   renderResults(entry.report);
+  if (batchReports.length > 1) renderBatchList();
 }
+
 function renderBatchList() {
   const container = document.getElementById("batch-list");
   container.replaceChildren();
   batchReports.forEach((entry, index) => {
     const button = document.createElement("button");
-    button.className = "btn btn-secondary";
+    button.type = "button";
+    button.className =
+      "btn btn-secondary" + (index === activeBatchIndex ? " is-active" : "");
+    if (index === activeBatchIndex) button.setAttribute("aria-current", "true");
+    const hrTxt =
+      entry.report?.rhythm?.hr_bpm != null
+        ? `${entry.report.rhythm.hr_bpm} bpm`
+        : "— bpm";
     button.textContent = entry.report
-      ? `${index + 1}. ${entry.report.record_id} · ${entry.report.rhythm.hr_bpm} bpm`
-      : `${index + 1}. ${entry.error}`;
+      ? `${index + 1}. ${entry.report.record_id} · ${hrTxt}`
+      : `${index + 1}. 失败：${entry.error}`;
     button.disabled = !entry.report;
-    button.onclick = () => showBatchRecord(index);
+    button.addEventListener("click", () => showBatchRecord(index));
     container.appendChild(button);
   });
   document.getElementById("batch-results").hidden = false;
 }
+
 function downloadSummary() {
   const reports = batchReports
     .filter((entry) => entry.report)
@@ -334,31 +491,31 @@ function renderResults(data) {
   statusBadge.innerText = evaluation.title;
 
   // 3. Telemetry Cell Values (Immediate, zero artificial delay)
-  document.getElementById("val-hr").innerText = rh.hr_bpm
-    ? rh.hr_bpm.toFixed(1)
-    : "—";
+  document.getElementById("val-hr").innerText =
+    rh.hr_bpm != null ? rh.hr_bpm.toFixed(1) : "—";
   document.getElementById("sub-rr").innerText =
     `RR ${rh.rr_ms_min ?? "—"}–${rh.rr_ms_max ?? "—"} ms`;
   const tagHr = document.getElementById("tag-hr");
   if (rh.hr_bpm == null) {
-    tagHr.className = "cell-status";
+    tagHr.className = "cell-status badge-info";
     tagHr.innerText = "未测出";
   } else if (rh.hr_bpm < 50) {
     tagHr.className = "cell-status badge-warn";
-    tagHr.innerText = "心动过缓 (<50)";
+    tagHr.innerText = "心率偏慢 (<50)";
   } else if (rh.hr_bpm > 100) {
     tagHr.className = "cell-status badge-warn";
-    tagHr.innerText = "心动过速 (>100)";
+    tagHr.innerText = "心率偏快 (>100)";
   } else {
     tagHr.className = "cell-status badge-ok";
-    tagHr.innerText = "50–100 正常";
+    tagHr.innerText = "50–100 参考范围";
   }
 
   document.getElementById("val-qrs").innerText = mo.qrs_ms ?? "—";
   applyEvaluation("tag-qrs", evaluation.qrs);
   document.getElementById("val-qtc").innerText = evaluation.qtc.value ?? "—";
-  document.getElementById("sub-qt").innerText =
-    `采用 ${evaluation.qtc.formula} · QT ${mo.qt_ms ?? "—"} ms · B ${mo.qtc_bazett_ms ?? "—"} / F ${mo.qtc_fridericia_ms ?? "—"}`;
+  const subQt = document.getElementById("sub-qt");
+  subQt.innerText = `${evaluation.qtc.formula} · QT\u00A0${mo.qt_ms ?? "—"}\u00A0ms`;
+  subQt.title = `Bazett ${mo.qtc_bazett_ms ?? "—"} ms / Fridericia ${mo.qtc_fridericia_ms ?? "—"} ms`;
   applyEvaluation("tag-qtc", evaluation.qtc);
   document.getElementById("val-pr").innerText = mo.pr_ms ?? "—";
   applyEvaluation("tag-pr", evaluation.pr);
@@ -366,36 +523,61 @@ function renderResults(data) {
   document.getElementById("val-rmssd").innerText =
     hv.rmssd_ms != null ? hv.rmssd_ms.toFixed(1) : "—";
   document.getElementById("sub-hrv").innerText =
-    `SDNN ${hv.sdnn_ms ?? "—"} ms · pNN50 ${hv.pnn50_pct ?? "—"}%`;
+    `SDNN\u00A0${hv.sdnn_ms ?? "—"}\u00A0ms · pNN50\u00A0${hv.pnn50_pct ?? "—"}%`;
 
   const nEctopic = evaluation.premature;
+  const nPauses = (rh.pauses || []).length;
+  const nOdd = rh.n_odd || 0;
   document.getElementById("val-ectopic").innerText = nEctopic;
-  document.getElementById("sub-ectopic").innerText =
-    `同形 ${rh.n_premature_same || 0} · 异形 ${rh.n_premature_diff || 0} · 异常 ${rh.n_odd || 0}`;
+  const subEctopic = document.getElementById("sub-ectopic");
+  const oddSuffix = nOdd > 0 ? ` · 异态\u00A0${nOdd}` : "";
+  subEctopic.innerText = `同形\u00A0${rh.n_premature_same || 0} / 异形\u00A0${rh.n_premature_diff || 0} · 长间歇\u00A0${nPauses}${oddSuffix}`;
+  subEctopic.title = `提前同形 ${rh.n_premature_same || 0} 拍，提前异形 ${rh.n_premature_diff || 0} 拍，形态异常 ${nOdd} 拍，长间歇 ${nPauses} 次`;
   const tagEctopic = document.getElementById("tag-ectopic");
-  if (nEctopic > 0) {
+  if (nEctopic > 0 && nPauses > 0) {
+    tagEctopic.className = "cell-status badge-warn";
+    tagEctopic.innerText = `${nEctopic} 拍早搏 · ${nPauses} 次长间歇`;
+  } else if (nPauses > 0) {
+    tagEctopic.className = "cell-status badge-warn";
+    tagEctopic.innerText = `检出 ${nPauses} 次长间歇`;
+  } else if (nEctopic > 0) {
     tagEctopic.className = "cell-status badge-warn";
     tagEctopic.innerText = `检出 ${nEctopic} 拍早搏`;
+  } else if (nOdd > 0) {
+    tagEctopic.className = "cell-status badge-warn";
+    tagEctopic.innerText = `${nOdd} 拍形态异常`;
   } else {
     tagEctopic.className = "cell-status badge-ok";
-    tagEctopic.innerText = "未见早搏";
+    tagEctopic.innerText = "未见早搏或长间歇";
   }
 
-  // 4. Inject SVG
-  document.getElementById("svg-output").innerHTML = data.svg;
+  // 4. Mount SVG safely via DOMParser
+  mountSafeSvg(document.getElementById("svg-output"), data.svg);
   resetCanvasZoom();
 
-  // 5. Findings List
+  // 5. Findings List with full clinical severity highlighting
   const findingsContainer = document.getElementById("findings-list");
   if (flags && flags.length > 0) {
     findingsContainer.innerHTML = flags
       .map((f) => {
-        const isW = f.includes("22 岁以下") || f.includes("相差");
-        return `<div class="finding-row ${isW ? "flag-warning" : ""}"><div>${escapeHtml(f)}</div></div>`;
+        let cls = "";
+        if (f.startsWith("【建议就医】")) {
+          cls = "flag-alert";
+        } else if (
+          f.startsWith("【关注】") ||
+          f.includes("提前搏动") ||
+          f.includes("长间歇") ||
+          f.includes("22 岁以下") ||
+          f.includes("相差") ||
+          f.includes("不一致")
+        ) {
+          cls = "flag-warning";
+        }
+        return `<div class="finding-row ${cls}"><div>${escapeHtml(f)}</div></div>`;
       })
       .join("");
   } else {
-    findingsContainer.innerHTML = `<div class="finding-row flag-ok"><div>基线平稳，未检出异位早搏、长间歇停顿或形态学异常警报。</div></div>`;
+    findingsContainer.innerHTML = `<div class="finding-row flag-ok"><div>本次记录未触发早搏、长间歇或已评估项目的形态提醒（如有跳过评估项，请查看上方状态或 JSON 报告）。</div></div>`;
   }
 
   resultView.scrollIntoView({ behavior: "smooth" });
@@ -432,20 +614,23 @@ function applyCanvasZoom() {
 function scrollToSection(type) {
   const viewport = document.getElementById("canvas-viewport");
   if (!viewport) return;
-  const scale = currentScale || 1.0;
-  if (type === "template") {
+  const target = viewport.querySelector(`[data-section="${type}"]`);
+  if (target) {
+    const vpRect = viewport.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
     viewport.scrollTo({
-      top: Math.round(480 * scale),
-      left: 0,
+      top: Math.max(0, viewport.scrollTop + (tRect.top - vpRect.top) - 12),
+      left: Math.max(0, viewport.scrollLeft + (tRect.left - vpRect.left) - 12),
       behavior: "smooth",
     });
-  } else if (type === "poincare") {
-    viewport.scrollTo({
-      top: Math.round(480 * scale),
-      left: Math.round(768 * scale),
-      behavior: "smooth",
-    });
+    return;
   }
+  const scale = currentScale || 1.0;
+  viewport.scrollTo({
+    top: Math.round(480 * scale),
+    left: type === "poincare" ? Math.round(768 * scale) : 0,
+    behavior: "smooth",
+  });
 }
 
 // Exports
@@ -459,7 +644,7 @@ function downloadSvg() {
   a.download = (currentJsonData?.record_id || "ecg") + "_dashboard.svg";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showToast("已下载矢量 SVG");
+  showToast("已下载 SVG 看板");
 }
 
 function exportPng() {
@@ -498,11 +683,11 @@ function exportPng() {
     a.href = pngUrl;
     a.download = recordId + "_dashboard.png";
     a.click();
-    showToast("已导出 PNG 图片");
+    showToast("已导出高清 PNG");
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
-    showToast("PNG 渲染失败，请导出 SVG");
+    showToast("PNG 生成失败，请改用「下载 SVG」");
   };
   img.src = url;
 }
@@ -518,7 +703,7 @@ function downloadJson() {
   a.download = (currentJsonData?.record_id || "ecg") + "_report.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  showToast("已导出 JSON 报告");
+  showToast("已下载 JSON 报告");
 }
 
 function applyEvaluation(id, result) {
@@ -529,13 +714,15 @@ function applyEvaluation(id, result) {
       ? "badge-ok"
       : result.status === "urgent"
         ? "badge-alert"
-        : "badge-warn");
+        : result.status === "attention"
+          ? "badge-warn"
+          : "badge-info");
   el.innerText = {
-    normal: "已评估，未触发提醒",
-    attention: "关注",
+    normal: "未触发提醒",
+    attention: "需关注",
     urgent: "建议就医",
-    unreliable: "不可靠 / 未评估",
-    unavailable: "未测量",
+    unreliable: "波形不足（未评估）",
+    unavailable: "未测出",
   }[result.status];
   el.title = result.reason;
 }
@@ -559,8 +746,9 @@ async function downloadCsv() {
     a.download = recordId + "_signal.csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("已下载信号 CSV");
   } catch (err) {
-    alert("CSV 导出失败: " + err.message);
+    showError("CSV 导出失败: " + err.message);
   }
 }
 
@@ -587,9 +775,11 @@ function copyApiUrl() {
 
 function showToast(msg) {
   const toast = document.getElementById("toast-msg");
+  if (!toast) return;
   toast.innerText = msg;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2400);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
 }
 
 function escapeHtml(text) {
@@ -607,14 +797,16 @@ function escapeHtml(text) {
   );
 }
 
-window.addEventListener("beforeprint", () => {
+function syncPrintOutput() {
   const output = document.getElementById("print-output");
-  output.replaceChildren();
-  if (currentSvgData) {
-    const doc = new DOMParser().parseFromString(
-      currentSvgData,
-      "image/svg+xml",
-    );
-    output.appendChild(document.importNode(doc.documentElement, true));
-  }
-});
+  if (!output) return;
+  mountSafeSvg(output, currentSvgData);
+}
+
+function printDashboard() {
+  if (!currentSvgData) return;
+  syncPrintOutput();
+  window.print();
+}
+
+window.addEventListener("beforeprint", syncPrintOutput);

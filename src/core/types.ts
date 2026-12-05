@@ -92,6 +92,7 @@ export interface Row {
 
 export interface WatchInfo {
   recorded_at: string | null;
+  recorded_tz?: string | null;
   age_at_recording: number | null;
   age_shown: number | null;
   classification: string | null;
@@ -99,8 +100,8 @@ export interface WatchInfo {
   reported_bpm: number | null;
   summary_text: string | null;
   symptoms: string | null;
-  paper_speed_mm_s: number;
-  gain_mm_mv: number;
+  paper_speed_mm_s: number | null;
+  gain_mm_mv: number | null;
   sampling_rate_hz: number;
   lead_label: string | null;
   device_model: string | null;
@@ -122,7 +123,7 @@ export interface Recording {
   watch: WatchInfo;
   identity: IdentityInfo;
   rows: Row[];
-  source: "vector" | "raster";
+  source: "vector" | "raster" | "csv";
   fs: number;
   record_id: string;
   t: Float64Array;
@@ -214,6 +215,7 @@ export interface Report {
   };
   hrv: {
     n_nn: number;
+    n_nn_pairs?: number;
     mean_nn_ms: number | null;
     sdnn_ms: number | null;
     rmssd_ms: number | null;
@@ -237,6 +239,7 @@ export interface Report {
     t_amp_mv: number | null;
     t_polarity: string | null;
     qt_ms: number | null;
+    qt_valid_beats?: number;
     qt_beat_iqr_ms: [number, number] | null;
     qtc_bazett_ms: number | null;
     qtc_fridericia_ms: number | null;

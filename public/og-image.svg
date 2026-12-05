@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <pattern id="og-minor" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#efdede" stroke-width="0.6"/>
+    </pattern>
+    <pattern id="og-major" width="50" height="50" patternUnits="userSpaceOnUse">
+      <rect width="50" height="50" fill="url(#og-minor)"/>
+      <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#e4c5c5" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="paper-fade" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0%" stop-color="#f6f5f1" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#f6f5f1" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#f6f5f1" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Swiss Clinical Archive Paper Canvas -->
+  <rect width="1200" height="630" fill="#f6f5f1"/>
+  <rect width="1200" height="630" fill="url(#og-major)"/>
+  <rect width="1200" height="630" fill="url(#paper-fade)"/>
+
+  <!-- Left Thermal-Ink Crimson Spine -->
+  <rect x="0" y="0" width="10" height="630" fill="#b42318"/>
+
+  <!-- Editorial Header -->
+  <g transform="translate(72, 66)">
+    <!-- 1 mV Calibration Pulse Emblem -->
+    <rect x="0" y="0" width="32" height="24" rx="4" fill="#b42318"/>
+    <path d="M5 17 H9 V7 H17 V17 H21 L23 11 L25 19 L27 17" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="44" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="700" letter-spacing="1.2" fill="#b42318">APPLE WATCH ECG · 25 mm/s × 10 mm/mV · LEAD I</text>
+
+    <text x="0" y="76" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="46" font-weight="800" fill="#141923">Apple Watch 心电图在线分析</text>
+    <text x="0" y="118" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="21" font-weight="500" fill="#4b5565">PDF / 512 Hz 原始 CSV 波形还原 · 逐拍早搏标注 · QTc &amp; HRV · A4 1:1 定标打印</text>
+  </g>
+
+  <!-- Central Clinical Lead Window -->
+  <g transform="translate(72, 224)">
+    <rect width="1056" height="240" rx="10" fill="#ffffff" stroke="#d5cfc3" stroke-width="1.5"/>
+    <rect x="14" y="14" width="1028" height="212" rx="6" fill="url(#og-major)" stroke="#e4c5c5" stroke-width="1"/>
+    <!-- Isoelectric Baseline -->
+    <line x1="14" y1="142" x2="1042" y2="142" stroke="#c8b7b7" stroke-width="1" stroke-dasharray="4,4"/>
+
+    <!-- 1mV Calibration Pulse + Realistic Lead I Waveform + 1 Premature Beat -->
+    <path d="M 32 142 H 46 V 92 H 72 V 142 H 104
+             Q 116 130 128 142 H 152 L 160 154 L 172 64 L 183 168 L 192 142 H 218 Q 240 108 264 142 H 324
+             Q 336 130 348 142 H 372 L 380 154 L 392 64 L 403 168 L 412 142 H 438 Q 460 108 484 142 H 544
+             Q 556 130 568 142 H 592 L 600 154 L 612 64 L 623 168 L 632 142 H 658 Q 680 108 704 142 H 736
+             L 748 122 L 766 204 L 786 106 L 802 142 Q 828 168 854 142 H 922
+             Q 934 130 946 142 H 970 L 978 154 L 990 64 L 1001 168 L 1010 142 H 1030"
+          fill="none" stroke="#b42318" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Fiducial Beat Markers -->
+    <circle cx="172" cy="64" r="5" fill="#1565c0"/>
+    <circle cx="392" cy="64" r="5" fill="#1565c0"/>
+    <circle cx="612" cy="64" r="5" fill="#1565c0"/>
+    <path d="M759,197 L773,211 M773,197 L759,211" stroke="#b42318" stroke-width="3" stroke-linecap="round"/>
+    <text x="766" y="44" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="700" fill="#b42318" paint-order="stroke" stroke="#ffffff" stroke-width="4">提前 · QRS 异形</text>
+    <circle cx="990" cy="64" r="5" fill="#1565c0"/>
+
+    <!-- QRS & QT Precision Calipers -->
+    <path d="M158,183 V189 M158,186 H194 M194,183 V189" fill="none" stroke="#1565c0" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="176" y="204" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#1565c0">QRS 66 ms</text>
+    <path d="M378,183 V189 M378,186 H486 M486,183 V189" fill="none" stroke="#166534" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="432" y="204" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#166534">QTc 396 ms</text>
+  </g>
+
+  <!-- Bottom Telemetry Pills & Attribution -->
+  <g transform="translate(72, 502)" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="600">
+    <rect x="0" y="0" width="188" height="40" rx="6" fill="#ffffff" stroke="#d5cfc3"/>
+    <text x="94" y="25.5" text-anchor="middle" fill="#141923">512 Hz 坐标还原</text>
+
+    <rect x="202" y="0" width="212" height="40" rx="6" fill="#ffffff" stroke="#d5cfc3"/>
+    <text x="308" y="25.5" text-anchor="middle" fill="#141923">PR · QRS · QTc · HRV</text>
+
+    <rect x="428" y="0" width="236" height="40" rx="6" fill="#ffffff" stroke="#d5cfc3"/>
+    <text x="546" y="25.5" text-anchor="middle" fill="#141923">内存即时分析 · 默认去身份</text>
+
+    <rect x="678" y="0" width="196" height="40" rx="6" fill="#ecfdf3" stroke="#bbf7d0"/>
+    <text x="776" y="25.5" text-anchor="middle" fill="#166534">支持 iOS 快捷指令</text>
+
+    <text x="1056" y="25.5" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700" fill="#4b5565">ecg.chizunet.cc</text>
+  </g>
+
+  <text x="72" y="592" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13.5" fill="#6b7280">开源免费（GPL-3.0）· 仅供个人记录与对比，非医疗诊断或医疗器械</text>
+</svg>

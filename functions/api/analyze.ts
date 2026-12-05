@@ -1,5 +1,6 @@
 /** Copyright (C) 2026 Chizukuo. SPDX-License-Identifier: GPL-3.0-or-later */
 import { loadRecording } from "../../src/core/load";
+import { isLikelyCsvBytes } from "../../src/core/csv";
 import { analyze } from "../../src/core/pipeline";
 import { renderDashboardSvg } from "../../src/render/svg";
 import {
@@ -17,7 +18,11 @@ const HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
 };
+const SVG_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 class RequestError extends Error {
   constructor(
     message: string,
@@ -95,6 +100,12 @@ export const onRequestGet: PagesFunction = async () =>
     headers: { ...HEADERS, Allow: "POST, OPTIONS" },
   });
 
+export const onRequest: PagesFunction = async () =>
+  new Response("仅支持 POST 和 OPTIONS 请求", {
+    status: 405,
+    headers: { ...HEADERS, Allow: "POST, OPTIONS" },
+  });
+
 export const onRequestPost: PagesFunction = async ({ request }) => {
   const url = new URL(request.url);
   const format = url.searchParams.get("format") || "svg";
@@ -144,35 +155,37 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
         typeof file.arrayBuffer !== "function"
       )
         throw new RequestError("表单缺少有效的 file 文件字段");
-      if (includeIdentity && "name" in file && typeof file.name === "string")
-        sourceFile = file.name;
+      if (includeIdentity && "name" in file && typeof file.name === "string") {
+        const cleanName = file.name
+          .replace(/^.*[/\\]/, "")
+          .replace(/[\x00-\x1f\x7f]/g, "")
+          .slice(0, 255);
+        if (cleanName) sourceFile = cleanName;
+      }
       bytes = new Uint8Array(await file.arrayBuffer());
     }
     if (bytes.length < 50) throw new RequestError("上传文件为空或无效");
-    if (!(
-      (bytes[0] === 37 &&
-        bytes[1] === 80 &&
-        bytes[2] === 68 &&
-        bytes[3] === 70) ||
-      (bytes[0] === 137 &&
-        bytes[1] === 80 &&
-        bytes[2] === 78 &&
-        bytes[3] === 71) ||
-      (bytes[0] === 255 && bytes[1] === 216)
-    ))
+    const isPdf =
+      bytes[0] === 37 && bytes[1] === 80 && bytes[2] === 68 && bytes[3] === 70;
+    const isPng =
+      bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
+    const isJpeg = bytes[0] === 255 && bytes[1] === 216;
+    const isCsv = !isPdf && !isPng && !isJpeg && isLikelyCsvBytes(bytes);
+    if (!(isPdf || isPng || isJpeg || isCsv))
       throw new RequestError(
-        "上传文件不是 PDF、PNG 或 JPEG（未检测到 %PDF/图片标识）",
+        "上传文件不是 PDF、Apple Health CSV、PNG 或 JPEG（未检测到 %PDF/图片/CSV 标识）",
       );
     const rec = await loadRecording(bytes);
     if (suffix !== "1") rec.record_id += "_" + suffix;
     if (sourceFile) rec.identity.source_file = sourceFile;
+    const safeId = rec.record_id.replace(/[^A-Za-z0-9_-]/g, "_") || "ECG";
     const result = analyze(rec, exclude, sex as Sex, placement as Placement);
     if (format === "csv")
       return new Response(signalCsv(rec, result), {
         headers: {
           ...HEADERS,
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${rec.record_id}_signal.csv"`,
+          "Content-Disposition": `attachment; filename="${safeId}_signal.csv"`,
         },
       });
     const svg =
@@ -181,7 +194,11 @@ export const onRequestPost: PagesFunction = async ({ request }) => {
         : undefined;
     if (format === "svg")
       return new Response(svg, {
-        headers: { ...HEADERS, "Content-Type": "image/svg+xml; charset=utf-8" },
+        headers: {
+          ...HEADERS,
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Content-Security-Policy": SVG_CSP,
+        },
       });
     return Response.json(
       {

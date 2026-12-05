@@ -40,14 +40,11 @@ export async function parsePdf(pdfBytes: Uint8Array): Promise<Recording> {
 
   const fs =
     watch.sampling_rate_hz >= 100 && watch.sampling_rate_hz <= 2000
-      ? watch.sampling_rate_hz
+      ? Math.round(watch.sampling_rate_hz)
       : DEFAULT_FS;
-  if (!(
-    watch.paper_speed_mm_s > 0 &&
-    watch.paper_speed_mm_s <= 100 &&
-    watch.gain_mm_mv > 0 &&
-    watch.gain_mm_mv <= 100
-  ))
+  const paperSpeed = watch.paper_speed_mm_s ?? 25.0;
+  const gainMmMv = watch.gain_mm_mv ?? 10.0;
+  if (!(paperSpeed > 0 && paperSpeed <= 100 && gainMmMv > 0 && gainMmMv <= 100))
     throw new AnalysisError("纸速或增益不在有效范围内");
 
   // 4. Extract vector drawings and identify grid strips
@@ -85,7 +82,7 @@ export async function parsePdf(pdfBytes: Uint8Array): Promise<Recording> {
     rows.some((r, i) => r.index !== i || r.t.length < 9 * fs)
   )
     throw new AnalysisError("记录不完整：需要三行各约 10 秒的心电波形");
-  const { t, v, clip } = stitch(rows, fs);
+  const { t, v, clip } = stitch(rows, fs, notes);
   if (t[t.length - 1] < 29 || t[t.length - 1] > 31)
     throw new AnalysisError("记录覆盖时长异常，请核对完整 PDF");
 

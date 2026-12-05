@@ -54,6 +54,7 @@ describe("Parity with Python apple_watch_ecg", () => {
 
     // Verify HRV metrics
     expect(rep.hrv.n_nn).toBe(30);
+    expect(rep.hrv.n_nn_pairs).toBe(27);
     expect(rep.hrv.mean_nn_ms).toBeCloseTo(833.3, 1);
     expect(rep.hrv.sdnn_ms).toBeCloseTo(0.9, 1);
     expect(rep.hrv.rmssd_ms).toBeCloseTo(1.6, 1);
@@ -61,14 +62,15 @@ describe("Parity with Python apple_watch_ecg", () => {
     expect(rep.hrv.sd1_ms).toBeCloseTo(1.1, 1);
     expect(rep.hrv.sd2_ms).toBeCloseTo(0.7, 1);
 
-    // Verify Morphology metrics
+    // Verify Morphology metrics (aligned with PQ-baseline Python reference)
     expect(rep.morphology?.template_beats).toBe(31);
+    expect(rep.morphology?.qt_valid_beats).toBe(31);
     expect(rep.morphology?.p_amp_mv).toBeCloseTo(0.098, 2);
     expect(rep.morphology?.p_polarity).toBe("直立");
     expect(rep.morphology?.pr_ms).toBeCloseTo(180.0, 0);
     expect(rep.morphology?.qrs_ms).toBeCloseTo(66.0, 0);
-    expect(rep.morphology?.r_amp_mv).toBeCloseTo(0.943, 2);
-    expect(rep.morphology?.s_amp_mv).toBeCloseTo(-0.283, 2);
+    expect(rep.morphology?.r_amp_mv).toBeCloseTo(0.947, 2);
+    expect(rep.morphology?.s_amp_mv).toBeCloseTo(-0.275, 2);
     expect(rep.morphology?.st_j_mv).toBeCloseTo(-0.038, 2);
     expect(rep.morphology?.st_j60_mv).toBeCloseTo(0.005, 2);
     expect(rep.morphology?.t_amp_mv).toBeCloseTo(0.305, 2);

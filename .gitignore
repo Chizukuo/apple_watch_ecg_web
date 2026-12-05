@@ -16,6 +16,7 @@ test-results/
 *.jpeg
 *.csv
 !public/sample_ecg.pdf
+!public/og-image.png
 !test/fixtures/synthetic_demo.pdf
 
 python-reference/

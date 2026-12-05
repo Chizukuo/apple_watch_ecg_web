@@ -152,7 +152,10 @@ export async function readDocument(bytes: Uint8Array) {
   return {
     pages,
     properties: {
-      exported_at: created ? created.toISOString() : null,
+      exported_at:
+        created && Number.isFinite(created.getTime())
+          ? created.toISOString()
+          : null,
       ios_build: doc.getProducer()?.match(/Build\s+(\w+)/i)?.[1] ?? null,
     },
   };

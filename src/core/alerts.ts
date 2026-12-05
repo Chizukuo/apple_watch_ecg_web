@@ -73,6 +73,8 @@ export function morphologyAlerts(
   const formula = useFridericia ? "Fridericia" : "Bazett";
   const iqr = mo.qt_beat_iqr_ms;
   const tAmp = mo.t_amp_mv;
+  const qtValid = mo.qt_valid_beats;
+  const minQtBeats = Math.max(3, Math.floor(mo.template_beats / 2));
 
   if (qtc === null || qtc === undefined) {
     skipped.push("T 波终点未能测出，" + SKIP_QT);
@@ -83,6 +85,10 @@ export function morphologyAlerts(
   ) {
     skipped.push(
       `T 波太低（${tAmp ?? "None"} mV < ${QT_MIN_T_MV}），T 终点不可靠，${SKIP_QT}`,
+    );
+  } else if (qtValid !== undefined && qtValid < minQtBeats) {
+    skipped.push(
+      `仅 ${qtValid}/${mo.template_beats} 拍测出有效 QT，逐拍统计不足，${SKIP_QT}`,
     );
   } else if (iqr && iqr[1] - iqr[0] > QT_MAX_IQR_MS) {
     skipped.push(

@@ -26,6 +26,7 @@ import {
   WIDE_QRS_DELTA_MS,
   TEMPLATE_CORR,
   ALT_MIN_DELTA_MS,
+  QTC_FRIDERICIA_ABOVE_HR,
   Sex,
   WATCH_RANGES_V2,
   WatchInfo,
@@ -57,7 +58,7 @@ function overlaps(
  * Clean rounding helper matching Python's r1()
  */
 function r1(x: number | null | undefined, n = 1): number | null {
-  if (x === null || x === undefined || isNaN(x)) return null;
+  if (x === null || x === undefined || !Number.isFinite(x)) return null;
   return pythonRound(x, n);
 }
 
@@ -173,6 +174,7 @@ function detectPauses(
 ) {
   const pauses: PauseItem[] = [];
   const compPauses: PauseItem[] = [];
+  const pauseIdx = new Set<number>();
 
   for (let k = 0; k < nb - 1; k++) {
     if (!usable[k]) continue;
@@ -188,12 +190,12 @@ function detectPauses(
         compPauses.push(item);
       } else {
         pauses.push(item);
+        pauseIdx.add(k);
       }
     }
   }
 
-  const pauseStarts = new Set(pauses.map((p) => p.start_s));
-  return { pauses, compPauses, pauseStarts };
+  return { pauses, compPauses, pauseIdx };
 }
 
 /**
@@ -203,6 +205,7 @@ function detectRhythmPatterns(
   rr: Float64Array,
   usable: boolean[],
   times: Float64Array,
+  labels: string[],
   premK: number[],
 ) {
   // 1. Long-short alternation
@@ -239,14 +242,23 @@ function detectRhythmPatterns(
     }
   }
 
-  // 2. Bigeminy
+  // 2. Bigeminy: >= 3 premature beats separated by single normal usable beats, preserving first run start
   let bigeminy: number | null = null;
   let runK: number[] = premK.length > 0 ? [premK[0]] : [];
   for (let i = 0; i < premK.length - 1; i++) {
     const a = premK[i];
     const b = premK[i + 1];
-    runK = b - a === 2 ? [...runK, b] : [b];
-    if (runK.length >= 3) {
+    if (
+      b - a === 2 &&
+      usable[a] &&
+      usable[a + 1] &&
+      labels[a + 1] === LABEL_NORMAL
+    ) {
+      runK = [...runK, b];
+    } else {
+      runK = [b];
+    }
+    if (runK.length >= 3 && bigeminy === null) {
       bigeminy = r1(times[runK[0]], 1);
     }
   }
@@ -262,8 +274,7 @@ function computeHrvMetrics(
   usable: boolean[],
   labels: string[],
   rr: Float64Array,
-  times: Float64Array,
-  pauseStarts: Set<number>,
+  pauseIdx: Set<number>,
   usableRrs: Float64Array,
 ) {
   const nnIdx: number[] = [];
@@ -274,7 +285,7 @@ function computeHrvMetrics(
       labels[k + 1] === LABEL_NORMAL &&
       rr[k] > 0.3 &&
       rr[k] < 2.0 &&
-      !pauseStarts.has(r1(times[k], 2)!)
+      !pauseIdx.has(k)
     ) {
       nnIdx.push(k);
     }
@@ -293,8 +304,10 @@ function computeHrvMetrics(
   }
 
   const succ = new Float64Array(consecPairs.length);
+  const sums = new Float64Array(consecPairs.length);
   for (let i = 0; i < consecPairs.length; i++) {
     succ[i] = consecPairs[i][1] - consecPairs[i][0];
+    sums[i] = consecPairs[i][1] + consecPairs[i][0];
   }
 
   const hr = 60.0 / mean(usableRrs);
@@ -310,11 +323,9 @@ function computeHrvMetrics(
 
   const rmssd = succ.length > 0 ? Math.sqrt(succSqSum / succ.length) : null;
   const pnn50 = succ.length > 0 ? (pnn50Count / succ.length) * 100 : null;
-  const sd1 = succ.length > 2 ? Math.sqrt(0.5 * var_(succ, 1)) : null;
-  const sd2 =
-    succ.length > 2 && sdnn !== null
-      ? Math.sqrt(Math.max(2 * sdnn * sdnn - 0.5 * var_(succ, 1), 0))
-      : null;
+  // Exact Poincaré geometric SD1 / SD2 on consecutive pairs (handles gaps & SDNN=0)
+  const sd1 = consecPairs.length > 2 ? Math.sqrt(0.5 * var_(succ, 1)) : null;
+  const sd2 = consecPairs.length > 2 ? Math.sqrt(0.5 * var_(sums, 1)) : null;
 
   return { nn, consecPairs, hr, hrNn, sdnn, rmssd, pnn50, sd1, sd2 };
 }
@@ -323,10 +334,12 @@ function computeHrvMetrics(
  * Builds average beat template from normal beats satisfying correlation thresholds.
  */
 function buildAverageTemplate(
+  t: Float64Array,
   v: Float64Array,
   pos: number[],
   labels: string[],
   cqt: (number | null)[],
+  removed: [number, number][],
   rrMean: number,
   fs: number,
   clip: Uint8Array,
@@ -337,7 +350,8 @@ function buildAverageTemplate(
 
   let morph: ReturnType<typeof measureTemplate> | null = null;
   for (const thr of [TEMPLATE_CORR, 0.8]) {
-    const tbIdx: number[] = [];
+    const baseTb: number[] = [];
+    const strictTb: number[] = [];
     for (let k = 0; k < nb; k++) {
       if (
         labels[k] === LABEL_NORMAL &&
@@ -347,9 +361,16 @@ function buildAverageTemplate(
         pos[k] + post <= v.length &&
         (k + 1 >= nb || pos[k + 1] - pos[k] >= post)
       ) {
-        tbIdx.push(k);
+        baseTb.push(k);
+        if (
+          (k === 0 || pos[k] - pos[k - 1] >= pre) &&
+          !overlaps(t[pos[k] - pre], t[pos[k] + post - 1], removed)
+        ) {
+          strictTb.push(k);
+        }
       }
     }
+    const tbIdx = strictTb.length >= 3 ? strictTb : baseTb;
 
     if (tbIdx.length >= 3) {
       const W: Float64Array[] = tbIdx.map(
@@ -528,9 +549,11 @@ function compileClinicalFlags(params: {
   }
 
   flags.push("HRV 来自约 30 秒的超短时记录，仅供同条件下自身对比");
-  flags.push(
-    "PDF 一律标注“导联 I”；若手表不是贴在对侧手腕上记录，则不是标准导联 I",
-  );
+  if (placement === "wrist") {
+    flags.push(
+      "Apple Watch 导出文件一律标注“导联 I”；若手表不是贴在对侧手腕上记录，则不是标准导联 I",
+    );
+  }
 
   const fullFlags = [
     ...sortedAlerts.map((a) => `【${a.level}】${a.text}`),
@@ -572,6 +595,9 @@ export function analyze(
     remFlags,
     baseline,
   );
+  for (let k = 0; k < pos.length; k++) {
+    remFlags[k] = remFlags[k] || inAny(t[pos[k]], removed);
+  }
   const notes = [...rec.notes];
 
   // Head artifacts removal
@@ -645,7 +671,7 @@ export function analyze(
     classifyBeats(nb, remFlags, usable, rr, cq, widths, width_t, refFor);
 
   // 2. Detect pauses & rhythm patterns
-  const { pauses, compPauses, pauseStarts } = detectPauses(
+  const { pauses, compPauses, pauseIdx } = detectPauses(
     nb,
     usable,
     rr,
@@ -653,19 +679,27 @@ export function analyze(
     labels,
     refFor,
   );
-  const { altRuns, bigeminy } = detectRhythmPatterns(rr, usable, times, premK);
+  const { altRuns, bigeminy } = detectRhythmPatterns(
+    rr,
+    usable,
+    times,
+    labels,
+    premK,
+  );
 
   // 3. Compute HRV metrics
   const { nn, consecPairs, hr, hrNn, sdnn, rmssd, pnn50, sd1, sd2 } =
-    computeHrvMetrics(nb, usable, labels, rr, times, pauseStarts, usableRrs);
+    computeHrvMetrics(nb, usable, labels, rr, pauseIdx, usableRrs);
 
   // 4. Build average template & measure morphology
   const rrMean = nn.length > 0 ? mean(nn) / 1000 : globMed;
   const { morph, clipped } = buildAverageTemplate(
+    t,
     v,
     pos,
     labels,
     cqt,
+    removed,
     rrMean,
     fs,
     rec.clip,
@@ -690,8 +724,10 @@ export function analyze(
 
   // 6. Morphology metrics and alerts
   const qt = morph ? morph.qt : null;
-  const qtcBazett = qt && rrMean > 0 ? r1(qt / Math.sqrt(rrMean), 0) : null;
-  const qtcFridericia = qt && rrMean > 0 ? r1(qt / Math.cbrt(rrMean), 0) : null;
+  const qtcBazett =
+    qt !== null && rrMean > 0 ? r1(qt / Math.sqrt(rrMean), 0) : null;
+  const qtcFridericia =
+    qt !== null && rrMean > 0 ? r1(qt / Math.cbrt(rrMean), 0) : null;
 
   let qtBeatIqr: [number, number] | null = null;
   if (morph && morph.qts.length > 0) {
@@ -718,6 +754,7 @@ export function analyze(
         t_amp_mv: r1(morph.t_amp, 3),
         t_polarity: morph.t_pol,
         qt_ms: r1(qt, 0),
+        qt_valid_beats: morph.qts.length,
         qt_beat_iqr_ms: qtBeatIqr,
         qtc_bazett_ms: qtcBazett,
         qtc_fridericia_ms: qtcFridericia,
@@ -795,6 +832,7 @@ export function analyze(
     },
     hrv: {
       n_nn: nn.length,
+      n_nn_pairs: consecPairs.length,
       mean_nn_ms: nn.length > 0 ? r1(mean(nn)) : null,
       sdnn_ms: r1(sdnn),
       rmssd_ms: r1(rmssd),
@@ -815,7 +853,7 @@ export function analyze(
     morphology_alerts: {
       sex,
       placement,
-      qtc_formula: hr > 100 ? "Fridericia" : "Bazett",
+      qtc_formula: hr > QTC_FRIDERICIA_ABOVE_HR ? "Fridericia" : "Bazett",
       alerts,
       skipped,
     },

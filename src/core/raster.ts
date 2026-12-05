@@ -220,8 +220,9 @@ export function extractRaster(
     speeds.push(speed);
     if (row === 0) {
       const ys: number[] = [];
+      const xEnd = Math.min(w, gx0 + Math.floor(0.6 * speed));
       for (let y = y0; y <= y1; y++)
-        for (let x = gx0; x < gx0 + Math.floor(0.6 * speed); x++)
+        for (let x = gx0; x < xEnd; x++)
           if (dark[y * w + x]) {
             ys.push(y - y0);
             break;
@@ -237,7 +238,9 @@ export function extractRaster(
   }
   if (!speeds.length) throw new AnalysisError("图片中找不到网格的左右边界");
   const speed = median(speeds),
-    gain = calibration ?? (speed / watch.paper_speed_mm_s) * watch.gain_mm_mv;
+    gain =
+      calibration ??
+      (speed / (watch.paper_speed_mm_s ?? 25)) * (watch.gain_mm_mv ?? 10);
   const notes = calibration
     ? []
     : ["图片中未找到定标方波，电压按纸速和增益推算"];

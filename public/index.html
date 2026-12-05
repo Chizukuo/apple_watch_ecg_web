@@ -3,328 +3,687 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Apple Watch 心电图分析工作台 · ECG Telemetry</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23b91c1c%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><polyline points=%2222 12 18 12 15 21 9 3 6 12 2 12%22/></svg>">
+  <title>Apple Watch 心电图在线分析 — PDF/CSV 波形还原、QTc、HRV 与早搏筛查</title>
+  <meta name="description" content="免费在线解析 Apple Watch 心电图 PDF、Apple Health 原始 512 Hz ECG CSV 及截图。还原 30 秒连续单导联波形，自动逐拍标注早搏与长间歇，测量心率、PR、QRS、QTc（Bazett/Fridericia）与 HRV，支持 A4 1:1 定标打印与 iOS 快捷指令。仅内存即时分析，默认隐藏身份信息，仅供个人记录参考。">
+  <meta name="keywords" content="Apple Watch 心电图分析,苹果手表 ECG 解析,Apple Watch ECG PDF,Apple Health ECG CSV,QTc 计算,HRV RMSSD,早搏筛查,心电图定标打印,iOS 心电图快捷指令,Apple Watch ECG analyzer">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="author" content="Chizukuo">
+  <meta name="application-name" content="Apple Watch 心电图分析">
+  <meta name="apple-mobile-web-app-title" content="Apple Watch ECG">
+  <meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://ecg.chizunet.cc/">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23b42318%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M2 16H6V7H12V16H15L17.5 10L19.5 19L22 16%22/></svg>">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="Apple Watch 心电图分析">
+  <meta property="og:title" content="Apple Watch 心电图在线分析 — PDF/CSV 波形还原、QTc 与早搏筛查">
+  <meta property="og:description" content="上传 iPhone「健康」导出的 ECG PDF 或原始 CSV，即刻还原 30 秒连续心电波形，自动测量心率、PR、QRS、QTc、HRV 并逐拍标注早搏与长间歇，支持 A4 1:1 定标打印与 iOS 快捷指令。">
+  <meta property="og:url" content="https://ecg.chizunet.cc/">
+  <meta property="og:image" content="https://ecg.chizunet.cc/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Apple Watch 心电图在线分析看板预览：展示 30 秒波形、平均心搏测量与 Poincaré 散点图">
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Apple Watch 心电图在线分析 — PDF/CSV 波形还原、QTc 与 HRV">
+  <meta name="twitter:description" content="免费解析 Apple Watch ECG PDF / Apple Health 原始 CSV，逐拍标注早搏与长间歇，测量 PR/QRS/QTc/HRV，支持 A4 1:1 打印与 iOS 快捷指令。">
+  <meta name="twitter:image" content="https://ecg.chizunet.cc/og-image.png">
+  <meta name="twitter:image:alt" content="Apple Watch 心电图在线分析工具预览图">
+
+  <!-- Structured Data: WebApplication + FAQPage (non-executable data block, CSP-safe) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://ecg.chizunet.cc/#app",
+        "name": "Apple Watch 心电图在线分析",
+        "alternateName": ["Apple Watch ECG Analyzer", "苹果手表心电图 PDF/CSV 解析工具"],
+        "url": "https://ecg.chizunet.cc/",
+        "description": "将 Apple Watch 导出的心电图 PDF、Apple Health 原始 512 Hz ECG CSV 或截图还原为连续 30 秒波形，提供逐拍早搏与长间歇标注、平均心搏（P/PR/QRS/ST/T/QT/QTc）测量、HRV Poincaré 图、A4 1:1 定标打印及 iOS 快捷指令支持。仅供个人记录与对比，非医疗诊断。",
+        "applicationCategory": "HealthApplication",
+        "operatingSystem": "Web, iOS, iPadOS, macOS, Windows, Android",
+        "browserRequirements": "Requires modern browser with JavaScript and SVG support",
+        "inLanguage": "zh-CN",
+        "softwareVersion": "1.1.0",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        },
+        "featureList": [
+          "支持 Apple Watch 心电图 PDF、Apple Health 原始 512 Hz CSV 及 PNG/JPEG 截图",
+          "还原连续 30 秒单导联心电波形并导出连续信号 CSV",
+          "逐拍标注正常心搏、提前搏动（同形/异形）、形态异常与长间歇",
+          "平均心搏模板测量 P、PR、QRS、ST、T、QT 与 QTc（Bazett / Fridericia）",
+          "HRV 指标（RMSSD、SDNN、pNN50）与 Poincaré 散点图",
+          "支持 25 mm/s × 10 mm/mV 物理定标与 A4 1:1 横向打印",
+          "支持最多 20 份批量分析并导出 summary.csv，配套 iOS 快捷指令一键分享",
+          "仅内存即时分析不落盘存储，默认输出隐藏姓名与出生日期"
+        ],
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "author": {
+          "@type": "Person",
+          "name": "Chizukuo",
+          "url": "https://github.com/Chizukuo"
+        },
+        "sameAs": [
+          "https://github.com/Chizukuo/apple_watch_ecg_web",
+          "https://github.com/Chizukuo/apple_watch_ecg"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://ecg.chizunet.cc/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "如何从 iPhone 导出 Apple Watch 心电图 PDF 或 Apple Health 原始 CSV？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "导出单份 PDF：在 iPhone 打开「健康」App → 浏览 → 心脏 → 心电图 (ECG) → 点开某条记录 → 轻点「为医生导出 PDF」后保存或直接通过快捷指令分享。导出最高精度的 512 Hz 原始 CSV：在「健康」App 右上角点头像 →「导出所有健康数据」，解压后进入 apple_health_export/electrocardiograms/ 文件夹即可找到每条记录的原始 CSV。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "上传的心电图文件会保存到服务器吗？隐私如何保护？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会落盘保存。文件上传后仅在服务器内存缓冲区中即时解析并生成报告，应用代码不向数据库、文件系统或对象存储写入任何心电图内容或结果。同时默认输出完全隐藏姓名、出生日期和源文件名，仅在您主动勾选「报告中保留姓名与出生日期」时才会写入。如果您希望完全离线运行，也可使用同源开源 Python 版本。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么 Apple Watch 显示「窦性心律」，这里还会提示早搏或形态关注？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Apple Watch 内置算法主要在 50–150 次/分范围内筛查房颤与窦性心律，并不会逐拍标注偶发早搏，也不输出 PR、QRS、QTc 等形态间期。本工具会逐拍检测提前搏动与长间歇，并按指南参考界值提示可能偏离的间期或波形特征。偶发早搏、呼吸性心律不齐或采集晃动在健康人群中都很常见，单次提醒不等于疾病，请结合自身感受理性看待。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "分析结果能替代医院的 12 导联心电图或医生诊断吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不能。Apple Watch 仅采集约 30 秒的单导联信号，受导联视角与时长限制，本工具不进行房颤诊断，无法确诊心肌缺血或排除束支阻滞，未触发提醒也不代表已排除心脏问题。它仅适合个人日常记录、趋势对比或在就诊前整理资料；若出现胸痛、胸闷、持续心悸、头晕或晕厥，请立即就医并以 12 导联心电图及执业医师诊断为准。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "如何按 1:1 比例打印 A4 标准定标心电图给医生参考？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "分析前先勾选「标准网格定标（25 mm/s · 10 mm/mV，适合 1:1 打印）」，分析完成后点击看板工具栏的「打印」。在浏览器打印设置中选择 A4 纸张、横向布局、缩放设为「100% / 原始尺寸」（切勿选「适合页面」）并关闭页眉页脚。打印后可用直尺核对第一行左侧的 1 mV 定标方波，标准尺寸应为高 10 mm、宽 5 mm。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <style>
+    /* Swiss Clinical Telemetry × ECG Millimeter Paper Design System */
     :root {
-      --bg: #f8fafc;
+      --bg: #f6f5f1;
       --surface: #ffffff;
-      --surface-subtle: #f1f5f9;
-      --surface-hover: #e2e8f0;
-      
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-tertiary: #94a3b8;
-      
-      --border: #e2e8f0;
-      --border-focus: #cbd5e1;
-      
-      --accent: #b91c1c;
-      --accent-hover: #991b1b;
+      --surface-subtle: #efece6;
+      --surface-hover: #e5e1d8;
+      --tray-bg: #e8e4dc;
+
+      --text-primary: #141923;
+      --text-secondary: #4b5565;
+      --text-tertiary: #64748b;
+
+      --border: #ddd8ce;
+      --border-strong: #c4bdb0;
+      --border-focus: #9ca3af;
+
+      --accent: #b42318;
+      --accent-hover: #912018;
       --accent-subtle: #fef2f2;
-      --accent-border: #fecaca;
-      
-      --status-ok: #15803d;
-      --status-ok-bg: #f0fdf4;
+      --accent-border: #f3c4c0;
+
+      --grid-minor: rgba(180, 35, 24, 0.055);
+      --grid-major: rgba(180, 35, 24, 0.11);
+
+      --status-ok: #166534;
+      --status-ok-bg: #ecfdf3;
       --status-ok-border: #bbf7d0;
-      
-      --status-warn: #b45309;
-      --status-warn-bg: #fffbeb;
-      --status-warn-border: #fde68a;
-      
-      --status-alert: #b91c1c;
+
+      --status-warn: #9a3412;
+      --status-warn-bg: #fff7ed;
+      --status-warn-border: #fed7aa;
+
+      --status-alert: #b42318;
       --status-alert-bg: #fef2f2;
       --status-alert-border: #fecaca;
-      
+
+      --status-info: #334155;
+      --status-info-bg: #f1f5f9;
+      --status-info-border: #cbd5e1;
+
       --radius-sm: 6px;
       --radius-md: 10px;
       --radius-lg: 14px;
-      
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --radius-full: 9999px;
+
+      --shadow-card: 0 1px 2px rgba(20, 25, 35, 0.04);
+      --shadow-paper: 0 2px 6px rgba(20, 25, 35, 0.06), 0 10px 24px rgba(20, 25, 35, 0.10);
+
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei", Roboto, sans-serif;
     }
 
     [data-theme="dark"] {
-      --bg: #090d16;
-      --surface: #0f172a;
-      --surface-subtle: #1e293b;
-      --surface-hover: #334155;
-      
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --text-tertiary: #64748b;
-      
-      --border: #1e293b;
-      --border-focus: #334155;
-      
-      --accent: #ef4444;
-      --accent-hover: #dc2626;
-      --accent-subtle: rgba(239, 68, 68, 0.12);
-      --accent-border: rgba(239, 68, 68, 0.3);
-      
-      --status-ok: #22c55e;
-      --status-ok-bg: rgba(34, 197, 94, 0.1);
-      --status-ok-border: rgba(34, 197, 94, 0.25);
-      
-      --status-warn: #f59e0b;
-      --status-warn-bg: rgba(245, 158, 11, 0.1);
-      --status-warn-border: rgba(245, 158, 11, 0.25);
-      
-      --status-alert: #ef4444;
-      --status-alert-bg: rgba(239, 68, 68, 0.12);
-      --status-alert-border: rgba(239, 68, 68, 0.3);
+      --bg: #0b0e14;
+      --surface: #131720;
+      --surface-subtle: #1a202c;
+      --surface-hover: #242c3b;
+      --tray-bg: #1c222e;
+
+      --text-primary: #f1f4f8;
+      --text-secondary: #a3aebf;
+      --text-tertiary: #8492a6;
+
+      --border: #252d3d;
+      --border-strong: #384459;
+      --border-focus: #4b5873;
+
+      --accent: #e04f44;
+      --accent-hover: #c83e34;
+      --accent-subtle: rgba(224, 79, 68, 0.12);
+      --accent-border: rgba(224, 79, 68, 0.34);
+
+      --grid-minor: rgba(226, 232, 240, 0.028);
+      --grid-major: rgba(226, 232, 240, 0.055);
+
+      --status-ok: #4ade80;
+      --status-ok-bg: rgba(34, 197, 94, 0.11);
+      --status-ok-border: rgba(74, 222, 128, 0.28);
+
+      --status-warn: #fbbf24;
+      --status-warn-bg: rgba(245, 158, 11, 0.12);
+      --status-warn-border: rgba(251, 191, 36, 0.28);
+
+      --status-alert: #f87171;
+      --status-alert-bg: rgba(239, 68, 68, 0.14);
+      --status-alert-border: rgba(248, 113, 113, 0.32);
+
+      --status-info: #cbd5e1;
+      --status-info-bg: rgba(148, 163, 184, 0.12);
+      --status-info-border: rgba(148, 163, 184, 0.28);
+
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-paper: 0 4px 12px rgba(0, 0, 0, 0.35), 0 14px 32px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    
+
     body {
       font-family: var(--font-sans);
       background-color: var(--bg);
       color: var(--text-primary);
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums lining-nums;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
-    /* Top Utility Bar */
-    header.site-header {
-      position: sticky;
-      top: 0;
-      z-index: 40;
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Top Utility Header */
+    .site-header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
+      padding: 0 24px;
+      height: 54px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
     }
     .header-inner {
       max-width: 1200px;
+      width: 100%;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
     }
     .brand-link {
       display: flex;
       align-items: center;
       gap: 10px;
       text-decoration: none;
-      color: inherit;
+      color: var(--text-primary);
+      min-width: 0;
     }
     .brand-mark {
       width: 28px;
       height: 28px;
-      border-radius: var(--radius-sm);
-      background: var(--accent-subtle);
-      border: 1px solid var(--accent-border);
-      color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
     .brand-title {
       font-size: 15px;
       font-weight: 700;
-      letter-spacing: -0.2px;
+      letter-spacing: -0.02em;
       display: flex;
       align-items: center;
       gap: 8px;
+      white-space: nowrap;
+      margin: 0;
     }
     .version-tag {
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
+      font-size: 10.5px;
+      font-weight: 600;
       color: var(--text-secondary);
       background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      padding: 1px 6px;
+      padding: 2px 6px;
       border-radius: 4px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
     }
     .header-tools {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-shortcut-btn {
+      font-size: 12px;
+      padding: 5px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      white-space: nowrap;
     }
     .btn-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+      text-decoration: none;
+      flex-shrink: 0;
     }
     .btn-icon:hover {
       background: var(--surface-subtle);
       color: var(--text-primary);
+      border-color: var(--border-strong);
     }
 
-    /* Main Container */
-    main.main-container {
+    /* Main Layout */
+    .main-container {
       max-width: 1200px;
       width: 100%;
-      margin: 0 auto;
-      padding: 24px 24px 60px;
+      margin: 22px auto 32px;
+      padding: 0 24px;
       flex: 1;
     }
 
-    /* Generic Panel */
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 24px;
-      margin-bottom: 20px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
     }
 
-    /* State 1: Compact Upload Dropzone */
+    /* Signature Calibrated Dropzone (ECG Millimeter Paper + Registration Corners) */
     .dropzone-container {
-      border: 2px dashed var(--border);
+      position: relative;
+      border: 1px solid var(--border-strong);
       border-radius: var(--radius-md);
-      padding: 40px 24px;
+      padding: 36px 24px 30px;
       text-align: center;
+      background-color: var(--surface);
+      background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+      background-size: 25px 25px, 25px 25px, 5px 5px, 5px 5px;
       cursor: pointer;
-      background: var(--surface-subtle);
-      transition: border-color 0.15s, background 0.15s;
+      transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
     }
-    .dropzone-container:hover, .dropzone-container.dragover {
+    .dropzone-container::before,
+    .dropzone-container::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: var(--border-strong);
+      border-style: solid;
+      pointer-events: none;
+      transition: border-color 0.18s ease;
+    }
+    .dropzone-container::before {
+      top: 8px;
+      left: 8px;
+      border-width: 1.5px 0 0 1.5px;
+    }
+    .dropzone-container::after {
+      bottom: 8px;
+      right: 8px;
+      border-width: 0 1.5px 1.5px 0;
+    }
+    .dropzone-container:hover {
       border-color: var(--accent);
-      background: var(--accent-subtle);
+      box-shadow: 0 0 0 3px var(--accent-subtle);
     }
-    .drop-icon {
-      color: var(--text-secondary);
-      margin-bottom: 12px;
+    .dropzone-container:hover::before,
+    .dropzone-container:hover::after,
+    .dropzone-container.dragover::before,
+    .dropzone-container.dragover::after {
+      border-color: var(--accent);
+    }
+    .dropzone-container.dragover {
+      border: 1.5px dashed var(--accent);
+      background-color: var(--accent-subtle);
+    }
+    .drop-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      background: var(--surface);
+      border: 1px solid var(--accent-border);
+      padding: 3px 10px;
+      border-radius: var(--radius-full);
+      margin-bottom: 14px;
     }
     .drop-title {
-      font-size: 16px;
-      font-weight: 600;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
       color: var(--text-primary);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .drop-subtitle {
       font-size: 13px;
       color: var(--text-secondary);
-      margin-bottom: 16px;
+      max-width: 680px;
+      margin: 0 auto 20px;
+      line-height: 1.55;
     }
     .upload-btn-bar {
-      display: flex;
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
+
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 13.5px;
-      font-weight: 600;
-      padding: 9px 18px;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 16px;
       border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
       border: 1px solid transparent;
-      transition: background 0.15s, border-color 0.15s;
       text-decoration: none;
+      line-height: 1.25;
+      white-space: nowrap;
     }
+    .btn:active:not(:disabled) { transform: translateY(0.5px); }
     .btn-primary {
       background: var(--accent);
       color: #ffffff;
     }
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--accent-hover);
+    }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .btn-secondary {
       background: var(--surface);
-      border-color: var(--border);
       color: var(--text-primary);
+      border-color: var(--border-strong);
     }
-    .btn-secondary:hover {
+    .btn-secondary:hover:not(:disabled) {
       background: var(--surface-subtle);
       border-color: var(--border-focus);
     }
-    .btn:disabled {
-      opacity: 0.5;
+    .btn-secondary:disabled {
+      opacity: 0.48;
       cursor: not-allowed;
+    }
+    .btn.is-active {
+      border-color: var(--accent);
+      background: var(--accent-subtle);
+      color: var(--accent);
+    }
+
+    /* Inline Error Banner */
+    .error-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--status-alert-border);
+      background: var(--status-alert-bg);
+      color: var(--status-alert);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Structured Two-Tier Analysis Options Bar */
+    .analysis-options {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .analysis-options legend {
+      padding: 0 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+    .option-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .option-field select,
+    .option-field input {
+      width: 100%;
+      height: 34px;
+      color: var(--text-primary);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .option-field input {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+    .option-field select:focus,
+    .option-field input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-subtle);
+    }
+    .options-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .option-check {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      line-height: 1.4;
+    }
+    .option-check input[type="checkbox"] {
+      margin-top: 2px;
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
     }
 
     /* Loading Indicator */
     #loading-indicator {
       display: none;
-      padding: 32px 16px;
+      padding: 26px 16px 10px;
       text-align: center;
     }
     .spinner-bar {
-      width: 180px;
+      width: 200px;
       height: 3px;
       background: var(--border);
       border-radius: var(--radius-full);
-      margin: 0 auto 14px;
+      margin: 0 auto 12px;
       overflow: hidden;
       position: relative;
     }
     .spinner-bar::after {
       content: "";
       position: absolute;
-      top: 0; left: 0; bottom: 0;
-      width: 60px;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 64px;
       background: var(--accent);
       animation: progress-slide 1.2s infinite ease-in-out;
     }
     @keyframes progress-slide {
-      0% { left: -60px; }
-      100% { left: 180px; }
+      0% { left: -64px; }
+      100% { left: 200px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .spinner-bar::after { animation: none; width: 100%; opacity: 0.6; }
     }
     .loading-text {
       font-size: 13px;
       color: var(--text-secondary);
     }
 
-    /* State 2: Results Workbench */
-    #result-view {
-      display: none;
+    /* Batch Results */
+    #batch-results h2 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+    #batch-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    /* Patient Metadata & Executive Header */
+    /* State 2: Results Workbench */
+    #result-view { display: none; }
+
+    /* Patient Metadata Strip */
     .metadata-strip {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 20px;
-      background: var(--surface-subtle);
+      padding: 14px 18px;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px 16px;
+      box-shadow: var(--shadow-card);
     }
     .patient-id {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px 16px;
       flex-wrap: wrap;
     }
     .patient-name {
-      font-size: 18px;
+      font-family: var(--font-mono);
+      font-size: 16px;
       font-weight: 700;
+      letter-spacing: -0.02em;
       color: var(--text-primary);
     }
     .patient-meta-tag {
       font-size: 12.5px;
       color: var(--text-secondary);
+    }
+    .patient-meta-tag b {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Status Badges (unified crisp 1px border across header & cells) */
+    .badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-    }
-    .badge {
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
       font-size: 12px;
       font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 4px;
       border: 1px solid transparent;
+      white-space: nowrap;
     }
     .badge-ok {
       background: var(--status-ok-bg);
@@ -341,84 +700,87 @@
       color: var(--status-alert);
       border-color: var(--status-alert-border);
     }
+    .badge-info {
+      background: var(--status-info-bg);
+      color: var(--status-info);
+      border-color: var(--status-info-border);
+    }
 
-    /* 6 Telemetry Metric Cells */
+    /* 6 Core Telemetry Metric Cells (strict baseline alignment) */
     .metrics-row {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    @media (max-width: 1024px) {
-      .metrics-row { grid-template-columns: repeat(3, 1fr); }
-    }
-    @media (max-width: 640px) {
-      .metrics-row { grid-template-columns: repeat(2, 1fr); }
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
     }
     .metric-cell {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
+      padding: 14px 14px 13px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      box-shadow: var(--shadow-card);
     }
     .cell-label {
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
+      letter-spacing: 0.04em;
       color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
+      white-space: nowrap;
     }
     .cell-value {
       font-family: var(--font-mono);
       font-size: 26px;
       font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
       color: var(--text-primary);
-      line-height: 1.1;
-      font-feature-settings: "tnum";
+      margin-bottom: 6px;
     }
     .cell-unit {
-      font-size: 12px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
       font-weight: 500;
-      color: var(--text-secondary);
-      margin-left: 2px;
+      color: var(--text-tertiary);
+      margin-left: 3px;
     }
     .cell-sub {
-      font-size: 11px;
-      color: var(--text-secondary);
-      margin-top: 6px;
+      font-size: 11.5px;
       line-height: 1.4;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
     }
     .cell-status {
-      display: inline-block;
-      font-size: 10.5px;
+      margin-top: auto;
+      align-self: flex-start;
+      font-size: 11px;
       font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 3px;
-      margin-top: 8px;
-      width: fit-content;
+      line-height: 1.25;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
     }
 
-    /* Workspace Canvas & Toolbar */
+    /* Vector Canvas Panel & Lightbox Paper Tray */
     .workspace-panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       overflow: hidden;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-card);
     }
     .workspace-toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 16px;
-      background: var(--surface-subtle);
+      padding: 10px 14px;
+      background: var(--surface);
       border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .toolbar-group {
       display: flex;
@@ -426,62 +788,107 @@
       gap: 6px;
       flex-wrap: wrap;
     }
+    .toolbar-group > * { flex-shrink: 0; }
+    .toolbar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-right: 6px;
+      white-space: nowrap;
+    }
+    .segmented-zoom {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .segmented-zoom .btn-tool {
+      border: none;
+      border-radius: 0;
+    }
+    .segmented-zoom .btn-tool + .btn-tool,
+    .segmented-zoom .zoom-readout {
+      border-left: 1px solid var(--border);
+    }
+    .zoom-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 8px;
+      min-width: 46px;
+      text-align: center;
+      line-height: 28px;
+      background: var(--surface-subtle);
+    }
     .btn-tool {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-primary);
+      gap: 5px;
+      height: 28px;
+      padding: 0 10px;
       border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s;
+      white-space: nowrap;
+      transition: background-color 0.14s, border-color 0.14s;
     }
     .btn-tool:hover {
-      background: var(--surface-hover);
-    }
-    .btn-tool.active {
-      background: var(--surface-hover);
+      background: var(--surface-subtle);
       border-color: var(--border-focus);
     }
     .btn-tool svg {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
     }
 
-    /* SVG Viewport with Clean Pan */
+    .canvas-scroll-hint {
+      display: none;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+
     .canvas-viewport {
-      width: 100%;
-      overflow: auto;
-      background: #ffffff;
-      padding: 20px;
-      position: relative;
+      background: var(--tray-bg);
+      padding: 18px;
+      overflow-x: auto;
+      overflow-y: visible;
       cursor: grab;
-      max-height: 820px;
-      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
     }
-    .canvas-viewport.is-panning {
-      cursor: grabbing;
-      user-select: none;
+    .canvas-viewport.is-panning { cursor: grabbing; user-select: none; }
+    #svg-output {
+      background: #ffffff;
+      border-radius: 6px;
+      border: 1px solid rgba(20, 25, 35, 0.12);
+      box-shadow: var(--shadow-paper);
+      padding: 10px 12px;
+      min-width: fit-content;
+      margin: 0 auto;
     }
-    .canvas-viewport svg {
-      width: 100%;
-      height: auto;
-      min-width: 800px;
-      display: block;
-      transition: width 0.15s ease-out, min-width 0.15s ease-out;
-    }
+    #svg-output svg { display: block; }
 
-    /* Clinical Observations List */
+    /* Findings Card */
     .findings-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
+      border-radius: var(--radius-lg);
       padding: 18px 20px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
     }
     .findings-header {
       font-size: 14px;
@@ -496,21 +903,31 @@
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 8px 12px;
-      background: var(--surface-subtle);
+      padding: 9px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      border-left: 3px solid var(--border-focus);
+      border-left: 3px solid var(--border-strong);
       font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.55;
       color: var(--text-primary);
-      margin-bottom: 8px;
+      margin-bottom: 7px;
+    }
+    .finding-row:last-child { margin-bottom: 0; }
+    .finding-row.flag-alert {
+      border-color: var(--status-alert-border);
+      border-left: 3px solid var(--status-alert);
+      background: var(--status-alert-bg);
+      font-weight: 600;
     }
     .finding-row.flag-warning {
-      border-left-color: var(--status-warn);
+      border-color: var(--status-warn-border);
+      border-left: 3px solid var(--status-warn);
       background: var(--status-warn-bg);
     }
     .finding-row.flag-ok {
-      border-left-color: var(--status-ok);
+      border-color: var(--status-ok-border);
+      border-left: 3px solid var(--status-ok);
       background: var(--status-ok-bg);
     }
 
@@ -520,123 +937,89 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       padding: 22px 24px;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
     }
     .shortcuts-header-row {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 20px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .shortcuts-header-text {
-      flex: 1;
-    }
+    .shortcuts-header-text { flex: 1; }
     .shortcuts-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--accent);
       background: var(--accent-subtle);
       border: 1px solid var(--accent-border);
       padding: 2px 8px;
-      border-radius: var(--radius-sm);
+      border-radius: 4px;
       margin-bottom: 8px;
     }
     .shortcuts-title {
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
+      letter-spacing: -0.015em;
       color: var(--text-primary);
-      margin-bottom: 6px;
-      letter-spacing: -0.01em;
+      margin-bottom: 4px;
     }
     .shortcuts-desc {
       font-size: 13px;
       color: var(--text-secondary);
-      line-height: 1.5;
-    }
-    .shortcuts-cta-area {
-      display: flex;
-      align-items: center;
-      flex-shrink: 0;
-    }
-    .shortcut-install-action {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 8px 16px;
-      border-radius: var(--radius-sm);
-      text-decoration: none;
-      white-space: nowrap;
+      line-height: 1.55;
     }
     .instructions-grid-2 {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-      margin-bottom: 18px;
-    }
-    @media (max-width: 768px) {
-      .shortcuts-header-row {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .shortcuts-cta-area {
-        align-items: stretch;
-      }
-      .shortcut-install-action {
-        justify-content: center;
-      }
-      .instructions-grid-2 {
-        grid-template-columns: 1fr;
-      }
+      margin-bottom: 16px;
     }
     .inst-card {
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
     }
     .inst-num {
+      display: inline-block;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: var(--text-secondary);
-      margin-bottom: 4px;
+      color: var(--accent);
+      margin-bottom: 5px;
     }
     .inst-title {
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       color: var(--text-primary);
-      margin-bottom: 2px;
+      margin-bottom: 4px;
     }
     .inst-desc {
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text-secondary);
-      line-height: 1.45;
+      line-height: 1.55;
     }
     .shortcuts-dev-box {
-      border-top: 1px dashed var(--border);
+      border-top: 1px solid var(--border);
       padding-top: 14px;
     }
     .shortcuts-dev-title {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
-      color: var(--text-tertiary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      color: var(--text-secondary);
       margin-bottom: 8px;
     }
     .api-url-box {
       display: flex;
       align-items: center;
       gap: 8px;
-      background: var(--surface-subtle);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 6px 10px;
@@ -645,35 +1028,88 @@
     .api-url-text {
       flex: 1;
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text-primary);
       overflow-x: auto;
       white-space: nowrap;
     }
     .shortcuts-dev-notes {
       font-size: 12px;
-      color: var(--text-tertiary);
-      line-height: 1.4;
+      color: var(--text-secondary);
+      line-height: 1.5;
     }
-    .shortcuts-dev-notes code {
+    .shortcuts-dev-notes code,
+    .faq-answer code {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 11.5px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 3px;
+      color: var(--text-primary);
+    }
+
+    /* FAQ Accordion Section */
+    .faq-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
+    }
+    .faq-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+    .faq-item { border-top: 1px solid var(--border); }
+    .faq-item:first-of-type { border-top: none; }
+    .faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 13px 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    .faq-item[open] summary::after {
+      content: "−";
+      color: var(--accent);
+    }
+    .faq-answer {
+      padding: 0 0 14px;
+      font-size: 13px;
+      line-height: 1.65;
       color: var(--text-secondary);
     }
 
-    /* Clean Toast Notification */
+    /* Toast Notification (clean elevation in both Light & Dark) */
     #toast-msg {
       position: fixed;
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%) translateY(80px);
-      background: #0f172a;
-      color: #ffffff;
-      padding: 10px 18px;
+      background: #141923;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+      padding: 9px 16px;
       border-radius: var(--radius-sm);
       font-size: 13px;
       font-weight: 500;
@@ -682,25 +1118,89 @@
       transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s;
       pointer-events: none;
     }
+    [data-theme="dark"] #toast-msg {
+      background: #1e2430;
+      color: #f1f4f8;
+      border-color: #384459;
+    }
     #toast-msg.show {
       transform: translateX(-50%) translateY(0);
       opacity: 1;
     }
 
-    .analysis-options { display:flex; flex-wrap:wrap; gap:16px; padding:16px; border:1px solid var(--border); border-radius:8px; margin-top:12px; }
-    .analysis-options label { display:flex; align-items:center; gap:6px; }
-    .analysis-options select, .analysis-options input:not([type=checkbox]) { color:var(--text-primary); background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:6px; max-width:100%; }
-    #print-output { display:none; }
-    /* Print Stylesheet */
-    @page { size: A4 landscape; margin: 7mm; }
-    @media print {
-      html, body { margin:0; padding:0; min-height:0; height:auto; display:block; background:#fff !important; }
-      body > :not(#print-output) { display:none !important; }
-      #print-output { display:block; margin:0; padding:0; }
-      #print-output svg { display:block; width:268.8172043mm; max-width:100%; height:auto; }
-      #print-output svg[data-calibrated=true] { width:268.8172043mm; max-width:none; height:auto; }
+    /* Footer */
+    .site-footer {
+      padding: 18px 24px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .site-footer-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      line-height: 1.65;
     }
 
+    /* Responsive Breakpoints */
+    @media (max-width: 1024px) {
+      .metrics-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .options-grid { grid-template-columns: 1fr; }
+      .shortcuts-header-row { flex-direction: column; gap: 12px; }
+      .instructions-grid-2 { grid-template-columns: 1fr; }
+      .canvas-scroll-hint { display: block; }
+    }
+    @media (max-width: 640px) {
+      .site-header { padding: 0 12px; height: 52px; }
+      .header-inner { gap: 8px; }
+      .header-tools { gap: 6px; }
+      .main-container { padding: 0 12px; margin-top: 14px; }
+      .panel, .shortcuts-panel, .faq-panel, .findings-card { padding: 16px; }
+      .version-tag { display: none; }
+      .brand-title { font-size: 13.5px; }
+      .header-shortcut-btn { padding: 5px 8px; font-size: 11.5px; }
+      .btn-icon { width: 30px; height: 30px; }
+      .dropzone-container { padding: 26px 14px 22px; }
+      .upload-btn-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+        gap: 8px;
+      }
+      #btn-demo { grid-column: 1 / -1; }
+      .metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .metric-cell { padding: 12px; }
+      .cell-value { font-size: 23px; }
+      .workspace-toolbar { padding: 8px 10px; gap: 8px; }
+      .toolbar-group {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .toolbar-group::-webkit-scrollbar { display: none; }
+      .canvas-viewport { padding: 10px; }
+      #svg-output { padding: 6px; }
+    }
+    @media (max-width: 480px) {
+      .hide-xs { display: none; }
+    }
+
+    #print-output { display: none; }
+
+    /* Print Stylesheet (preserves exact 1-page A4 calibrated 25mm/s x 10mm/mV geometry) */
+    @page { size: A4 landscape; margin: 7mm; }
+    @media print {
+      html, body { margin: 0; padding: 0; min-height: 0; height: auto; display: block; background: #fff !important; }
+      body > :not(#print-output) { display: none !important; }
+      #print-output { display: block; margin: 0; padding: 0; }
+      #print-output svg { display: block; width: 268.8172043mm; max-width: 100%; height: auto; }
+      #print-output svg[data-calibrated=true] { width: 268.8172043mm; max-width: none; height: auto; }
+    }
   </style>
 </head>
 <body>
@@ -708,31 +1208,31 @@
   <!-- Top Utility Header -->
   <header class="site-header">
     <div class="header-inner">
-      <a href="#" class="brand-link">
-        <div class="brand-mark">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+      <a href="/" class="brand-link">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 16H6V7H12V16H15L17.5 10L19.5 19L22 16"></path>
           </svg>
         </div>
-        <div class="brand-title">
-          Apple Watch ECG <span class="version-tag">Edge v1.1</span>
-        </div>
+        <h1 class="brand-title">
+          Apple Watch 心电图分析 <span class="version-tag">v1.1</span>
+        </h1>
       </a>
       <div class="header-tools">
-        <a href="https://www.icloud.com/shortcuts/1eac247c7d264fc591c4db4239875277" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="font-size:12px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px; text-decoration:none;" title="获取 iOS 官方快捷指令">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13M5 11l7 7 7-7M2 19h20"/></svg>
-          <span>iOS 快捷指令</span>
+        <a href="https://www.icloud.com/shortcuts/1eac247c7d264fc591c4db4239875277" target="_blank" rel="noopener noreferrer" class="btn btn-secondary header-shortcut-btn" title="获取配套 iOS 快捷指令">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13M5 11l7 7 7-7M2 19h20"/></svg>
+          <span><span class="hide-xs">iOS </span>快捷指令</span>
         </a>
-        <a href="https://github.com/Chizukuo/apple_watch_ecg_web" target="_blank" rel="noopener noreferrer" class="btn-icon" title="查看 GitHub 仓库源代码">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <a href="https://github.com/Chizukuo/apple_watch_ecg_web" target="_blank" rel="noopener noreferrer" class="btn-icon" title="查看 GitHub 仓库源代码" aria-label="查看 GitHub 仓库源代码">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
           </svg>
         </a>
-        <button class="btn-icon" id="theme-btn" onclick="toggleTheme()" title="切换亮暗主题">
-          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="btn-icon" id="theme-btn" title="切换浅色 / 深色模式" aria-label="切换浅色 / 深色模式" aria-pressed="false">
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
-          <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -752,46 +1252,73 @@
 
     <!-- Upload Panel -->
     <div class="panel" id="upload-panel">
-      <div class="dropzone-container" role="button" tabindex="0" aria-label="选择心电图 PDF 或图片" onkeydown="if(event.target === this && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); document.getElementById('file-input').click(); }" id="dropzone" onclick="document.getElementById('file-input').click()">
-        <div class="drop-icon">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
+      <div class="dropzone-container" id="dropzone">
+        <div class="drop-eyebrow" aria-hidden="true">
+          <svg width="16" height="12" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 14H5V3H12V14H15L17.5 8L19.5 16L23 14"></path>
           </svg>
+          <span>LEAD I · 512 Hz · 25 mm/s × 10 mm/mV</span>
         </div>
-        <div class="drop-title" id="file-label">选择或拖拽 Apple Watch 心电图 PDF / PNG / JPEG</div>
-        <div class="drop-subtitle">支持 iPhone「健康」App 中“为医生导出 PDF” · 上传至服务器内存分析 · 默认输出不含身份信息</div>
-        <div class="upload-btn-bar" onclick="event.stopPropagation()">
-          <button class="btn btn-primary" id="btn-submit" onclick="submitAnalysis(event)" disabled>
-            开始分析
-          </button>
-          <button class="btn btn-secondary" onclick="loadDemoSample(event)">
-            载入合成示例
-          </button>
+        <div class="drop-title" id="file-label">拖入或选择 Apple Watch 心电图文件</div>
+        <div class="drop-subtitle">支持「健康」App 导出 PDF、原始 ECG CSV 及截图（最多 20 份）· 仅在服务器内存即时分析，不存储文件 · 默认隐藏姓名与生日</div>
+        <div class="upload-btn-bar">
+          <label for="file-input" class="btn btn-secondary" id="btn-choose-file">选择文件</label>
+          <button type="button" class="btn btn-primary" id="btn-submit" disabled>开始分析</button>
+          <button type="button" class="btn btn-secondary" id="btn-demo">载入合成示例</button>
         </div>
-        <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg" style="display:none" multiple onchange="handleFileSelect(this.files)">
+        <input type="file" id="file-input" accept=".pdf,.csv,.png,.jpg,.jpeg" style="display:none" multiple>
       </div>
 
+      <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
       <fieldset class="analysis-options">
-        <legend>分析条件</legend>
-        <label>性别阈值 <select id="sex"><option value="unknown">未指定（按男性）</option><option value="male">男性</option><option value="female">女性</option></select></label>
-        <label>记录位置 <select id="placement"><option value="wrist">对侧手腕</option><option value="other">其他位置（跳过 ST/T）</option></select></label>
-        <label>排除时段（秒） <input id="exclude" placeholder="0-2,28-30" aria-label="排除时段" size="16"></label>
-        <label><input type="checkbox" id="include-identity"> 在导出中包含姓名和出生日期</label>
-        <label><input type="checkbox" id="calibrated"> 定标看板（25 mm/s × 10 mm/mV；原始尺寸打印）</label>
+        <legend>分析设置（可选）</legend>
+        <div class="options-grid">
+          <label class="option-field">
+            <span>QTc 性别参考</span>
+            <select id="sex">
+              <option value="unknown">未指定（默认 450 ms）</option>
+              <option value="male">男（450 ms）</option>
+              <option value="female">女（460 ms）</option>
+            </select>
+          </label>
+          <label class="option-field">
+            <span>表背贴合位置</span>
+            <select id="placement">
+              <option value="wrist">标准手腕（导联 I）</option>
+              <option value="other">胸口 / 其他位置（跳过 ST/T）</option>
+            </select>
+          </label>
+          <label class="option-field">
+            <span>排除干扰时段（秒）</span>
+            <input id="exclude" placeholder="例：0-2,28-30" aria-label="排除干扰时段" title="手动排除晃动或干扰片段，多段用英文逗号分隔">
+          </label>
+        </div>
+        <div class="options-checks">
+          <label class="option-check">
+            <input type="checkbox" id="include-identity">
+            <span>报告中保留姓名与出生日期（默认隐藏）</span>
+          </label>
+          <label class="option-check">
+            <input type="checkbox" id="calibrated">
+            <span>标准网格定标（25 mm/s · 10 mm/mV，适合 1:1 打印）</span>
+          </label>
+        </div>
       </fieldset>
+
       <!-- Linear Loading State -->
-      <div id="loading-indicator">
+      <div id="loading-indicator" role="status" aria-live="polite">
         <div class="spinner-bar"></div>
-        <div class="loading-text">正在提取矢量坐标与计算 AHA/ESC 形态学参数...</div>
+        <div class="loading-text" id="loading-text">正在还原心电波形并测量心率、QTc 与节律指标...</div>
       </div>
     </div>
 
     <section id="batch-results" class="panel" hidden>
-      <h2 style="font-size:16px">批量分析结果</h2><div id="batch-list" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-      <button class="btn btn-secondary" onclick="downloadSummary()" style="margin-top:12px">下载 summary.csv</button>
+      <h2>批量分析结果</h2>
+      <div id="batch-list"></div>
+      <button type="button" class="btn btn-secondary" id="btn-download-summary" style="margin-top:12px">下载 summary.csv</button>
     </section>
+
     <!-- Results Workbench -->
     <div id="result-view">
 
@@ -800,62 +1327,56 @@
         <div class="patient-id">
           <span class="patient-name" id="meta-name">—</span>
           <span class="patient-meta-tag">记录时年龄：<b id="meta-age">—</b></span>
-          <span class="patient-meta-tag">采集时间：<b id="meta-time">—</b></span>
-          <span class="patient-meta-tag">手表标称：<b id="meta-watch-bpm">—</b></span>
+          <span class="patient-meta-tag">记录时间：<b id="meta-time">—</b></span>
+          <span class="patient-meta-tag">手表心率：<b id="meta-watch-bpm">—</b></span>
         </div>
         <div>
-          <span class="badge badge-ok" id="status-badge">正常窦性心律</span>
+          <span class="badge badge-info" id="status-badge">待分析</span>
         </div>
       </div>
 
       <!-- 6 Core Telemetry Metric Cells -->
       <div class="metrics-row">
-        <!-- 1. 心率 -->
         <div class="metric-cell">
-          <div class="cell-label">静息心率 (HR)</div>
+          <div class="cell-label">平均心率 (HR)</div>
           <div class="cell-value"><span id="val-hr">—</span><span class="cell-unit">bpm</span></div>
           <div class="cell-sub" id="sub-rr">RR — ms</div>
-          <div class="cell-status badge-ok" id="tag-hr">50–100 正常</div>
+          <div class="cell-status badge-info" id="tag-hr">待测量</div>
         </div>
 
-        <!-- 2. QRS 时限 -->
         <div class="metric-cell">
-          <div class="cell-label">QRS 综合波</div>
+          <div class="cell-label">QRS 时限</div>
           <div class="cell-value"><span id="val-qrs">—</span><span class="cell-unit">ms</span></div>
           <div class="cell-sub">室内传导时间</div>
-          <div class="cell-status badge-ok" id="tag-qrs">&lt; 120 ms 正常</div>
+          <div class="cell-status badge-info" id="tag-qrs">待测量</div>
         </div>
 
-        <!-- 3. QTc 间期 -->
         <div class="metric-cell">
-          <div class="cell-label">QTc 校正间期</div>
+          <div class="cell-label">QTc 间期</div>
           <div class="cell-value"><span id="val-qtc">—</span><span class="cell-unit">ms</span></div>
           <div class="cell-sub" id="sub-qt">Bazett / Fridericia</div>
-          <div class="cell-status badge-ok" id="tag-qtc">&lt; 450 ms 正常</div>
+          <div class="cell-status badge-info" id="tag-qtc">待测量</div>
         </div>
 
-        <!-- 4. PR 间期 -->
         <div class="metric-cell">
           <div class="cell-label">PR 间期</div>
           <div class="cell-value"><span id="val-pr">—</span><span class="cell-unit">ms</span></div>
-          <div class="cell-sub">房室传导速度</div>
-          <div class="cell-status badge-ok" id="tag-pr">120–200 ms 正常</div>
+          <div class="cell-sub">房室传导时间</div>
+          <div class="cell-status badge-info" id="tag-pr">待测量</div>
         </div>
 
-        <!-- 5. HRV (RMSSD) -->
         <div class="metric-cell">
           <div class="cell-label">HRV (RMSSD)</div>
           <div class="cell-value"><span id="val-rmssd">—</span><span class="cell-unit">ms</span></div>
           <div class="cell-sub" id="sub-hrv">SDNN — ms · pNN50 —%</div>
-          <div class="cell-status badge-ok">约 30 秒记录，仅供自身对比</div>
+          <div class="cell-status badge-info" title="约 30 秒短程记录受呼吸影响大，仅适合在相同条件下与自己对比">30 秒短程 · 仅自身对比</div>
         </div>
 
-        <!-- 6. 异位心搏 -->
         <div class="metric-cell">
-          <div class="cell-label">异位搏动 / 停顿</div>
+          <div class="cell-label">早搏 / 长间歇</div>
           <div class="cell-value"><span id="val-ectopic">0</span><span class="cell-unit">拍</span></div>
-          <div class="cell-sub" id="sub-ectopic">同形 0 · 异形 0 · 异常 0</div>
-          <div class="cell-status badge-ok" id="tag-ectopic">未见早搏</div>
+          <div class="cell-sub" id="sub-ectopic">同形 0 / 异形 0 · 长间歇 0</div>
+          <div class="cell-status badge-info" id="tag-ectopic">待测量</div>
         </div>
       </div>
 
@@ -863,52 +1384,56 @@
       <div class="workspace-panel">
         <div class="workspace-toolbar">
           <div class="toolbar-group">
-            <span style="font-size:13px; font-weight:700; color:var(--text-primary); margin-right:4px;">全景矢量看板</span>
-            <button class="btn-tool" onclick="zoomCanvas(1.2)" title="放大">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-              放大
-            </button>
-            <button class="btn-tool" onclick="zoomCanvas(0.8)" title="缩小">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
-              缩小
-            </button>
-            <span id="zoom-level" style="font-family:var(--font-mono); font-size:11px; color:var(--text-tertiary); min-width:36px; text-align:center;">100%</span>
-            <button class="btn-tool" onclick="resetCanvasZoom()" title="适应宽度">适应宽度</button>
-            <button class="btn-tool" onclick="scrollToSection('template')" title="跳转到平均心搏">平均心搏</button>
-            <button class="btn-tool" onclick="scrollToSection('poincare')" title="跳转到散点图">散点图</button>
+            <span class="toolbar-title">心电图分析看板</span>
+            <div class="segmented-zoom">
+              <button type="button" class="btn-tool" id="btn-zoom-out" title="缩小">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                缩小
+              </button>
+              <span id="zoom-level" class="zoom-readout">100%</span>
+              <button type="button" class="btn-tool" id="btn-zoom-in" title="放大">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                放大
+              </button>
+            </div>
+            <button type="button" class="btn-tool" id="btn-zoom-reset" title="适应宽度">适应宽度</button>
+            <button type="button" class="btn-tool" id="btn-scroll-template" title="跳转到平均心搏">平均心搏</button>
+            <button type="button" class="btn-tool" id="btn-scroll-poincare" title="跳转到散点图">散点图</button>
           </div>
 
           <div class="toolbar-group">
-            <button class="btn-tool" onclick="downloadSvg()" title="导出矢量图">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <button type="button" class="btn-tool" id="btn-dl-svg" title="下载无损矢量图 (SVG)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               下载 SVG
             </button>
-            <button class="btn-tool" onclick="exportPng()" title="导出高清位图">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <button type="button" class="btn-tool" id="btn-dl-png" title="导出高清图片 (PNG)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
               导出 PNG
             </button>
-            <button class="btn-tool" onclick="downloadCsv()" title="导出连续信号">信号 CSV</button>
-            <button class="btn-tool" onclick="downloadJson()" title="导出结构化数据">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <button type="button" class="btn-tool" id="btn-dl-csv" title="下载连续电压信号 (CSV)">信号 CSV</button>
+            <button type="button" class="btn-tool" id="btn-dl-json" title="下载完整指标报告 (JSON)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
               JSON 报告
             </button>
-            <button class="btn-tool" onclick="window.print()" title="打印标准医学 A4 报告">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <button type="button" class="btn-tool" id="btn-print" title="打印 A4 横向心电图看板">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               打印
             </button>
           </div>
         </div>
+
+        <div class="canvas-scroll-hint" aria-hidden="true">↔ 左右滑动查看完整 30 秒波形、平均心搏与散点图</div>
 
         <div class="canvas-viewport" id="canvas-viewport">
           <div id="svg-output"></div>
         </div>
       </div>
 
-      <!-- Clinical Findings List -->
+      <!-- Clinical Screening Findings List -->
       <div class="findings-card">
         <div class="findings-header">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          医学诊断提示与形态学评估
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          形态提醒与记录说明
         </div>
         <div id="findings-list"></div>
       </div>
@@ -916,21 +1441,21 @@
     </div>
 
     <!-- Shortcuts Automation Section -->
-    <div class="shortcuts-panel" id="shortcuts-section">
+    <section class="shortcuts-panel" id="shortcuts-section" aria-labelledby="shortcuts-heading">
       <div class="shortcuts-header-row">
         <div class="shortcuts-header-text">
           <div class="shortcuts-badge">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
             </svg>
-            <span>iOS 快捷指令 · 官方一键安装</span>
+            <span>iOS 快捷指令 · 一键添加</span>
           </div>
-          <div class="shortcuts-title">联动 iPhone 健康 App 全自动解析心电图</div>
-          <div class="shortcuts-desc">添加快捷指令后，在 iPhone「健康」App 中分享心电图 PDF，即可上传分析并通过“快速查看”预览 SVG 看板。流程只有一次上传请求，无需转换图片。</div>
+          <h2 class="shortcuts-title" id="shortcuts-heading">在 iPhone「健康」App 中一键分享分析</h2>
+          <div class="shortcuts-desc">安装后，在「健康」App 打开心电图记录并分享 PDF，即可直接预览完整分析看板，无需手动导出或上传。</div>
         </div>
         <div class="shortcuts-cta-area">
           <a href="https://www.icloud.com/shortcuts/1eac247c7d264fc591c4db4239875277" target="_blank" rel="noopener noreferrer" class="btn btn-primary shortcut-install-action">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -942,36 +1467,76 @@
 
       <div class="instructions-grid-2">
         <div class="inst-card">
-          <div class="inst-num">STEP 01</div>
-          <div class="inst-title">一键安装至快捷指令</div>
-          <div class="inst-desc">在 iPhone / iPad / Mac 点击上方「获取快捷指令」，跳转至 iCloud 共享页面点击「添加快捷指令」即可，免除一切繁琐参数配置。</div>
+          <div class="inst-num">01</div>
+          <div class="inst-title">一键添加快捷指令</div>
+          <div class="inst-desc">在 iPhone / iPad / Mac 点击「获取快捷指令」，于 iCloud 页面轻点「添加快捷指令」即可，无需额外配置。</div>
         </div>
         <div class="inst-card">
-          <div class="inst-num">STEP 02</div>
-          <div class="inst-title">健康 App 分享运行</div>
-          <div class="inst-desc">打开 iPhone「健康」App →「心脏」→「心电图 (ECG)」→ 选择记录并分享 PDF → 选择该快捷指令。分析完成后通过“快速查看”预览看板；公开流程不自动保存到相册。</div>
+          <div class="inst-num">02</div>
+          <div class="inst-title">在「健康」App 分享运行</div>
+          <div class="inst-desc">打开「健康」App →「心脏」→「心电图 (ECG)」→ 点开记录并轻点「为医生导出 PDF」→ 点右上角分享并选择本快捷指令。分析后直接预览看板，不会自动写入相册。</div>
         </div>
       </div>
 
       <div class="shortcuts-dev-box">
-        <div class="shortcuts-dev-title">开发者与自动化集成接口 (cURL / Python / 自定义流水线)</div>
+        <div class="shortcuts-dev-title">API 接口（支持 cURL / Python / 自定义自动化）</div>
         <div class="api-url-box">
           <span class="api-url-text" id="shortcut-api-url">https://ecg.chizunet.cc/api/analyze?format=svg</span>
-          <button class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" id="copy-btn" onclick="copyApiUrl()">复制地址</button>
+          <button type="button" class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" id="copy-btn">复制地址</button>
         </div>
         <div class="shortcuts-dev-notes">
-          推荐直接上传 PDF 文件正文至 <code>?format=svg</code>，一次请求返回矢量看板；只需指标时使用 <code>?format=json&amp;include_svg=0</code>。默认不输出身份信息。
+          推荐直接上传 PDF 或 Apple Health 原始 ECG CSV 文件正文至 <code>?format=svg</code>，一次请求返回矢量看板；只需指标时使用 <code>?format=json&amp;include_svg=0</code>。默认不输出身份信息。
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- FAQ Section (SEO + User Trust, word-for-word aligned with JSON-LD FAQPage) -->
+    <section class="faq-panel" id="faq-section" aria-labelledby="faq-heading">
+      <h2 class="faq-heading" id="faq-heading">常见问题与使用说明</h2>
+
+      <details class="faq-item">
+        <summary>如何从 iPhone 导出 Apple Watch 心电图 PDF 或 Apple Health 原始 CSV？</summary>
+        <div class="faq-answer">
+          导出单份 PDF：在 iPhone 打开「健康」App → 浏览 → 心脏 → 心电图 (ECG) → 点开某条记录 → 轻点「为医生导出 PDF」后保存或直接通过快捷指令分享。导出最高精度的 512 Hz 原始 CSV：在「健康」App 右上角点头像 →「导出所有健康数据」，解压后进入 <code>apple_health_export/electrocardiograms/</code> 文件夹即可找到每条记录的原始 CSV。
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>上传的心电图文件会保存到服务器吗？隐私如何保护？</summary>
+        <div class="faq-answer">
+          不会落盘保存。文件上传后仅在服务器内存缓冲区中即时解析并生成报告，应用代码不向数据库、文件系统或对象存储写入任何心电图内容或结果。同时默认输出完全隐藏姓名、出生日期和源文件名，仅在您主动勾选「报告中保留姓名与出生日期」时才会写入。如果您希望完全离线运行，也可使用同源开源 Python 版本。
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>为什么 Apple Watch 显示「窦性心律」，这里还会提示早搏或形态关注？</summary>
+        <div class="faq-answer">
+          Apple Watch 内置算法主要在 50–150 次/分范围内筛查房颤与窦性心律，并不会逐拍标注偶发早搏，也不输出 PR、QRS、QTc 等形态间期。本工具会逐拍检测提前搏动与长间歇，并按指南参考界值提示可能偏离的间期或波形特征。偶发早搏、呼吸性心律不齐或采集晃动在健康人群中都很常见，单次提醒不等于疾病，请结合自身感受理性看待。
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>分析结果能替代医院的 12 导联心电图或医生诊断吗？</summary>
+        <div class="faq-answer">
+          不能。Apple Watch 仅采集约 30 秒的单导联信号，受导联视角与时长限制，本工具不进行房颤诊断，无法确诊心肌缺血或排除束支阻滞，未触发提醒也不代表已排除心脏问题。它仅适合个人日常记录、趋势对比或在就诊前整理资料；若出现胸痛、胸闷、持续心悸、头晕或晕厥，请立即就医并以 12 导联心电图及执业医师诊断为准。
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>如何按 1:1 比例打印 A4 标准定标心电图给医生参考？</summary>
+        <div class="faq-answer">
+          分析前先勾选「标准网格定标（25 mm/s · 10 mm/mV，适合 1:1 打印）」，分析完成后点击看板工具栏的「打印」。在浏览器打印设置中选择 A4 纸张、横向布局、缩放设为「100% / 原始尺寸」（切勿选「适合页面」）并关闭页眉页脚。打印后可用直尺核对第一行左侧的 1 mV 定标方波，标准尺寸应为高 10 mm、宽 5 mm。
+        </div>
+      </details>
+    </section>
 
   </main>
 
-  <div id="toast-msg">已复制 API 地址</div>
+  <div id="toast-msg" role="status" aria-live="polite"></div>
 
-  <footer class="site-footer" style="padding:20px; font-size:12px; color:var(--text-secondary); text-align:center; border-top:1px solid var(--border); background:var(--surface);">
-    <div style="max-width:900px; margin:0 auto; line-height:1.6;">
-      <p>免责声明：本系统基于 Apple Watch 单导联传感器数据进行工程化数学还原与形态测量，所有诊断提示仅供健康记录与科研随访，不可替代执业医师的临床诊断或医疗处方。</p>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p>免责声明：本工具仅基于 Apple Watch 单导联导出数据进行波形还原与形态测量，仅供个人记录与对比，不是医疗诊断或医疗器械。未触发提醒不代表已排除心脏疾病；如出现胸闷、心悸、晕厥等不适或对结果有疑问，请及时就医并以 12 导联心电图及医生诊断为准。本项目与 Apple Inc. 无关，未获其认可。</p>
     </div>
   </footer>
 

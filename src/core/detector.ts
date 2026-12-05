@@ -244,12 +244,14 @@ export function detectBeats(
     throw new AnalysisError("检测到的心搏少于 3 个，无法分析");
   }
 
-  let keys = Array.from(cand.keys()).sort((a, b) => a - b);
+  const keys = Array.from(cand.keys()).sort((a, b) => a - b);
   const half60 = Math.floor(0.06 * fs);
 
-  const amps = keys.map((p) => Math.abs(clean[p]));
+  const cleanKeys = keys.filter((p) => !inAny(t[p], removed));
+  const refKeys = cleanKeys.length >= 3 ? cleanKeys : keys;
+  const amps = refKeys.map((p) => Math.abs(clean[p]));
   const ampRef = median(amps);
-  const slopes = keys.map((p) => localMax(slope, p, half60));
+  const slopes = refKeys.map((p) => localMax(slope, p, half60));
   const slopeRef = median(slopes);
 
   // 1. Dynamic gap-filling (补检)

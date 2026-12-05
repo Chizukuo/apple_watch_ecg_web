@@ -34,12 +34,17 @@ export function detectArtifactWindows(
   baseInput?: Float64Array,
 ): [number, number][] {
   const base = baseInput ?? estimateBaseline(v, fs);
-  const win = fs;
-  const step = Math.max(1, Math.floor(fs / 4));
+  const win = Math.round(fs);
+  const step = Math.max(1, Math.floor(win / 4));
   const spans: [number, number][] = [];
+  const lastS = Math.max(0, base.length - win);
+  const starts: number[] = [];
+  for (let s = 0; s <= lastS; s += step) starts.push(s);
+  if (starts.length === 0 || starts[starts.length - 1] < lastS)
+    starts.push(lastS);
 
-  for (let s = 0; s < Math.max(1, base.length - win + 1); s += step) {
-    const slice = base.subarray(s, s + win);
+  for (const s of starts) {
+    const slice = base.subarray(s, Math.min(s + win, base.length));
     if (ptp(slice) > ARTIFACT_MV) {
       const e = Math.min(s + win, base.length - 1);
       if (spans.length > 0 && s <= spans[spans.length - 1][1]) {

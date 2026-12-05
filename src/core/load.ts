@@ -1,4 +1,5 @@
 /** Copyright (C) 2026 Chizukuo. SPDX-License-Identifier: GPL-3.0-or-later */
+import { isLikelyCsvBytes, parseAppleHealthCsv } from "./csv";
 import { parsePdf, parsePdfText } from "./pdf";
 import { decodeImage, extractRaster } from "./raster";
 import { stitch } from "./signal";
@@ -18,6 +19,15 @@ export async function loadRecording(bytes: Uint8Array): Promise<Recording> {
       throw new AnalysisError("PDF 结构或压缩格式无效或不受支持");
     }
   }
+  const isImage =
+    (bytes[0] === 137 &&
+      bytes[1] === 80 &&
+      bytes[2] === 78 &&
+      bytes[3] === 71) ||
+    (bytes[0] === 255 && bytes[1] === 216);
+  if (!isImage && isLikelyCsvBytes(bytes)) {
+    return parseAppleHealthCsv(bytes);
+  }
   const { watch, identity } = parsePdfText("");
   const { rows, notes } = extractRaster(decodeImage(bytes), watch, DEFAULT_FS);
   if (
@@ -27,7 +37,7 @@ export async function loadRecording(bytes: Uint8Array): Promise<Recording> {
     )
   )
     throw new AnalysisError("图片记录不完整：需要三行各约 10 秒的波形");
-  const { t, v, clip } = stitch(rows, DEFAULT_FS);
+  const { t, v, clip } = stitch(rows, DEFAULT_FS, notes);
   const hash = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-1", bytes)),
     (x) => x.toString(16).padStart(2, "0"),
