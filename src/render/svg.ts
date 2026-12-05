@@ -54,12 +54,30 @@ export function renderDashboardSvg(
   const stripSpacing = calibrated ? 20 : 24;
   const stripBottomGap = 28;
   const bottomHeight = 312;
-  const footerHeight = 34;
+
+  // In standard mode (iOS Shortcuts, Web view, PNG export), embed ALL findings, skipped checks,
+  // and extraction notes directly on the chart so standalone QuickLook images are 100% self-contained.
+  // Calibrated mode keeps compact single-page 1:1 physical A4 height (<= 869 SVG units).
+  const fullFindings = calibrated ? [] : collectReportFindings(rep);
+  const findingsWrapped = fullFindings.map((item) => ({
+    ...item,
+    lines: wrapClinicalText(item.text, 94),
+  }));
+  const findingsGap = calibrated ? 0 : 14;
+  const findingsHeaderH = 24;
+  const findingsBodyH = findingsWrapped.reduce(
+    (acc, item) => acc + Math.max(21, item.lines.length * 13.5 + 8),
+    0,
+  );
+  const findingsCardH = calibrated ? 0 : findingsHeaderH + findingsBodyH + 10;
+  const footerHeight = calibrated ? 34 : 26;
 
   const lastStripBottom =
     stripMarginTop + nRows * stripHeight + (nRows - 1) * stripSpacing;
   const bottomY = lastStripBottom + stripBottomGap;
-  const totalHeight = bottomY + bottomHeight + footerHeight; // 3-row cal = 868 (194.44mm <= A4 printable 196mm)
+  const findingsY = bottomY + bottomHeight + findingsGap;
+  const totalHeight =
+    bottomY + bottomHeight + findingsGap + findingsCardH + footerHeight; // 3-row cal = 868 (194.44mm <= A4 printable 196mm)
 
   // Compute unified Y-axis amplitude scale across all strips (for standard mode)
   let globalMinV = Infinity;
@@ -742,9 +760,11 @@ export function renderDashboardSvg(
       value: alertNamesStr ? truncateText(alertNamesStr, 14) : "无",
       sub:
         skipped.length > 0
-          ? `${skipped.length} 项未评估（见说明）`
+          ? `${skipped.length} 项未评估（${calibrated ? "见报告" : "见下方说明"}）`
           : alerts.length > 0
-            ? "详见底部提示与报告"
+            ? calibrated
+              ? "详见底部提示"
+              : "详见下方完整说明"
             : "标准项均已核查",
       valueColor: hasSeriousAlert
         ? "#b42318"
@@ -851,7 +871,9 @@ export function renderDashboardSvg(
   let stFg = "#166534";
   let stTxt =
     skipped.length > 0
-      ? "未触发形态提醒 · 部分项未评估（见完整报告）"
+      ? calibrated
+        ? "未触发形态提醒 · 部分项未评估"
+        : "未触发形态提醒 · 部分项未评估（见下方说明）"
       : "未触发形态提醒 · 仅供个人参考";
   if (hasSeriousAlert) {
     stBg = "#fef2f2";
@@ -873,16 +895,53 @@ export function renderDashboardSvg(
   svg += `  </g>\n\n`;
 
   // =========================================================================
-  // 4. Two-Line Swiss Clinical Report Footer
+  // 4. Full Clinical Findings & Notes Card (Standard / iOS Shortcuts Mode)
   // =========================================================================
-  const footerY = bottomY + bottomHeight;
-  svg += `  <!-- 4. Swiss Clinical Report Footer -->\n`;
+  if (!calibrated && findingsWrapped.length > 0) {
+    svg += `  <!-- 4. Complete Findings, Skipped Checks & Record Notes -->\n`;
+    svg += `  <g data-section="findings" transform="translate(${leftPad}, ${findingsY})">\n`;
+    svg += `    <rect x="0" y="0" width="${stripWidth}" height="${findingsCardH}" rx="6" fill="#fafaf8" stroke="#d6d1c7" stroke-width="0.9"/>\n`;
+    svg += `    <path d="M 0 6 Q 0 0 6 0 H ${stripWidth - 6} Q ${stripWidth} 0 ${stripWidth} 6 V ${findingsHeaderH} H 0 Z" fill="#f3f1ec"/>\n`;
+    svg += `    <line x1="0" y1="${findingsHeaderH}" x2="${stripWidth}" y2="${findingsHeaderH}" stroke="#e5e1d8" stroke-width="0.8"/>\n`;
+    svg += `    <text x="14" y="16" font-size="10" font-weight="700" fill="#141923">完整提醒与记录说明</text>\n`;
+    svg += `    <rect x="114" y="5.5" width="46" height="13.5" rx="3" fill="#ffffff" stroke="#d6d1c7" stroke-width="0.6"/>\n`;
+    svg += `    <text x="137" y="14.8" text-anchor="middle" font-family="${FONT_MONO}" font-size="8" font-weight="600" fill="#475569">共 ${findingsWrapped.length} 条</text>\n`;
+    svg += `    <text x="${stripWidth - 14}" y="15.5" text-anchor="end" font-size="8" fill="#64748b">单图完整收录 · 含全部提示与未评估项原因</text>\n`;
+
+    let curY = findingsHeaderH + 5;
+    for (let i = 0; i < findingsWrapped.length; i++) {
+      const item = findingsWrapped[i];
+      const rowH = Math.max(21, item.lines.length * 13.5 + 8);
+      const st = FINDING_STYLES[item.kind];
+      if (i > 0) {
+        svg += `    <line x1="12" y1="${curY.toFixed(1)}" x2="${stripWidth - 12}" y2="${curY.toFixed(1)}" stroke="#ece8e1" stroke-width="0.55"/>\n`;
+      }
+      if (st.rowBg) {
+        svg += `    <rect x="10" y="${(curY + 1.5).toFixed(1)}" width="${stripWidth - 20}" height="${(rowH - 3).toFixed(1)}" rx="3" fill="${st.rowBg}"/>\n`;
+      }
+      svg += `    <rect x="10" y="${(curY + 3).toFixed(1)}" width="3" height="${(rowH - 6).toFixed(1)}" rx="1.5" fill="${st.bar}"/>\n`;
+      svg += `    <rect x="19" y="${(curY + 4).toFixed(1)}" width="48" height="13" rx="2.5" fill="${st.pillBg}" stroke="${st.pillBd}" stroke-width="0.6"/>\n`;
+      svg += `    <text x="43" y="${(curY + 13).toFixed(1)}" text-anchor="middle" font-size="7.6" font-weight="700" fill="${st.pillFg}">${escapeXml(item.tag)}</text>\n`;
+      for (let li = 0; li < item.lines.length; li++) {
+        svg += `    <text x="76" y="${(curY + 13.4 + li * 13.5).toFixed(1)}" font-size="8.8" font-weight="${item.kind === "urgent" ? "700" : "500"}" fill="${st.textFg}">${escapeXml(item.lines[li])}</text>\n`;
+      }
+      curY += rowH;
+    }
+    svg += `  </g>\n\n`;
+  }
+
+  // =========================================================================
+  // 5. Swiss Clinical Report Footer
+  // =========================================================================
+  const footerY = bottomY + bottomHeight + findingsGap + findingsCardH;
+  svg += `  <!-- 5. Swiss Clinical Report Footer -->\n`;
   svg += `  <line x1="${leftPad}" y1="${footerY + 5}" x2="${width - rightPad}" y2="${footerY + 5}" stroke="#e5e1d8" stroke-width="0.7"/>\n`;
 
-  const disclaimer =
-    "由 Apple Watch 单导联数据还原，仅供个人记录与对比，非医疗诊断或医疗器械。就诊请携原始 PDF 并以 12 导联心电图及医生诊断为准；完整说明见 JSON 报告。";
+  const disclaimer = calibrated
+    ? "由 Apple Watch 单导联数据还原，仅供个人记录与对比，非医疗诊断或医疗器械。就诊请携原始 PDF 并以 12 导联心电图及医生诊断为准。"
+    : "由 Apple Watch 单导联数据还原，仅供个人记录与对比，非医疗诊断或医疗器械。就诊请携原始 PDF 并以 12 导联心电图及医生诊断为准。";
 
-  if (rep.flags.length > 0) {
+  if (calibrated && rep.flags.length > 0) {
     const flagCount = rep.flags.length;
     const prefix =
       flagCount > 1 ? `重点提示（1/${flagCount}）：` : "重点提示：";
@@ -894,13 +953,143 @@ export function renderDashboardSvg(
         : "#334155";
     svg += `  <text x="${leftPad}" y="${footerY + 17.5}" font-size="8.4" font-weight="700" fill="${flagColor}">${escapeXml(flagLine)}</text>\n`;
     svg += `  <text x="${leftPad}" y="${footerY + 29.5}" font-size="7.9" fill="#64748b">${escapeXml(disclaimer)}</text>\n`;
+    svg += `  <text x="${width - rightPad}" y="${footerY + 29.5}" text-anchor="end" font-family="${FONT_MONO}" font-size="7.8" fill="#94a3b8">Apple Watch ECG · ${isNonWrist ? "Non-Standard Lead" : "Lead I"}</text>\n`;
   } else {
-    svg += `  <text x="${leftPad}" y="${footerY + 22}" font-size="8.1" fill="#64748b">${escapeXml(disclaimer)}</text>\n`;
+    svg += `  <text x="${leftPad}" y="${footerY + 18.5}" font-size="8" fill="#64748b">${escapeXml(disclaimer)}</text>\n`;
+    svg += `  <text x="${width - rightPad}" y="${footerY + 18.5}" text-anchor="end" font-family="${FONT_MONO}" font-size="7.8" fill="#94a3b8">Apple Watch ECG · ${isNonWrist ? "Non-Standard Lead" : "Lead I"}</text>\n`;
   }
 
-  svg += `  <text x="${width - rightPad}" y="${footerY + 29.5}" text-anchor="end" font-family="${FONT_MONO}" font-size="7.8" fill="#94a3b8">Apple Watch ECG · ${isNonWrist ? "Non-Standard Lead" : "Lead I"}</text>\n`;
   svg += `</svg>`;
   return svg;
+}
+
+type FindingKind = "urgent" | "warn" | "skipped" | "info" | "ok";
+
+const FINDING_STYLES: Record<
+  FindingKind,
+  {
+    bar: string;
+    rowBg: string;
+    pillBg: string;
+    pillBd: string;
+    pillFg: string;
+    textFg: string;
+  }
+> = {
+  urgent: {
+    bar: "#b42318",
+    rowBg: "#fef2f2",
+    pillBg: "#fee2e2",
+    pillBd: "#fca5a5",
+    pillFg: "#b42318",
+    textFg: "#7f1d1d",
+  },
+  warn: {
+    bar: "#d97706",
+    rowBg: "#fffbeb",
+    pillBg: "#fef3c7",
+    pillBd: "#fcd34d",
+    pillFg: "#92400e",
+    textFg: "#1e293b",
+  },
+  skipped: {
+    bar: "#64748b",
+    rowBg: "#f8fafc",
+    pillBg: "#f1f5f9",
+    pillBd: "#cbd5e1",
+    pillFg: "#475569",
+    textFg: "#334155",
+  },
+  info: {
+    bar: "#94a3b8",
+    rowBg: "",
+    pillBg: "#f3f1ec",
+    pillBd: "#d6d1c7",
+    pillFg: "#475569",
+    textFg: "#334155",
+  },
+  ok: {
+    bar: "#16a34a",
+    rowBg: "#ecfdf3",
+    pillBg: "#dcfce7",
+    pillBd: "#86efac",
+    pillFg: "#166534",
+    textFg: "#14532d",
+  },
+};
+
+function collectReportFindings(
+  rep: AnalysisOutput["report"],
+): { kind: FindingKind; tag: string; text: string }[] {
+  const items: { kind: FindingKind; tag: string; text: string }[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (kind: FindingKind, tag: string, raw: string) => {
+    const text = raw.trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text);
+    items.push({ kind, tag, text });
+  };
+
+  for (const f of rep.flags || []) {
+    if (f.includes("建议就医")) {
+      pushUnique("urgent", "建议就医", f);
+    } else if (
+      f.includes("提前搏动") ||
+      f.includes("长间歇") ||
+      f.includes("二联律") ||
+      f.includes("长短交替")
+    ) {
+      pushUnique("warn", "节律提示", f);
+    } else if (
+      f.includes("【关注】") ||
+      f.includes("不在手腕") ||
+      f.includes("非标准") ||
+      f.includes("截断") ||
+      f.includes("22 岁以下") ||
+      f.includes("相差") ||
+      f.includes("不一致")
+    ) {
+      pushUnique("warn", "关注提示", f);
+    } else {
+      pushUnique("info", "记录说明", f);
+    }
+  }
+
+  for (const s of rep.morphology_alerts?.skipped || []) {
+    pushUnique("skipped", "未评估", s);
+  }
+
+  for (const n of rep.notes || []) {
+    pushUnique("info", "提取说明", n);
+  }
+
+  if (items.length === 0) {
+    items.push({
+      kind: "ok",
+      tag: "核查完成",
+      text: "本次记录未触发早搏、长间歇或已评估项目的形态提醒。",
+    });
+  }
+  return items;
+}
+
+function wrapClinicalText(text: string, maxUnits: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  let units = 0;
+  for (const ch of text) {
+    const w = ch.charCodeAt(0) > 255 ? 1.0 : 0.56;
+    if (units + w > maxUnits && current.length > 0) {
+      lines.push(current);
+      current = ch;
+      units = w;
+    } else {
+      current += ch;
+      units += w;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length > 0 ? lines : [text];
 }
 
 function truncateText(s: string, maxChars: number): string {

@@ -319,5 +319,13 @@ describe("Clinical morphology guards & SVG rendering fixes", () => {
     const svg = renderDashboardSvg(rec, res, false, false);
     expect(svg).toContain("I · 20–30 s");
     expect(svg).not.toContain("30–40 s");
+    expect(svg).toContain('data-section="findings"');
+    expect(svg).not.toContain("见完整报告");
+    for (const f of res.report.flags) {
+      expect(svg).toContain(f.slice(0, 20));
+    }
+    for (const s of res.report.morphology_alerts.skipped) {
+      expect(svg).toContain(s.slice(0, 12));
+    }
   });
 });

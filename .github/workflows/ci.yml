@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Chizukuo/apple_watch_ecg
-          ref: c2525dea2045dfe208c5b71b9e4bedceb924d43b
+          ref: 9213b718188c503d474c9c6d269f3f46ca291ff4
           path: python-reference
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
